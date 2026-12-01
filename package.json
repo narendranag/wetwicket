@@ -18,12 +18,12 @@
     "test": "node scripts/test-dl.mjs"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^14.3.3",
+    "@astrojs/cloudflare": "^14.4.9",
     "@astrojs/markdown-satteri": "^0.4.2",
     "@astrojs/mdx": "^8.0.2",
     "@astrojs/rss": "^4.0.19",
     "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.3.5"
+    "astro": "^7.4.13"
   },
   "allowScripts": {
     "esbuild": true
@@ -32,7 +32,7 @@
     "@astrojs/check": "0.9.12",
     "@biomejs/biome": "2.6.4",
     "typescript": "5.9.3",
-    "wrangler": "^4.142.0"
+    "wrangler": "^4.169.1"
   },
   "packageManager": "pnpm@12.23.0"
 }
