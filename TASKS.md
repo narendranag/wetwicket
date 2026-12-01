@@ -5,8 +5,7 @@
 
 ## Now
 
-- [ ] **Run `ci-sync .`** (fleet-ci 1; fleet rule, owner 2026-11-30; first task): brings this repo's CI to `~/claude-computer/docs/CI.md`: content starts no run, one job with `@critical` E2E, the deploy gate (`just deploy` ships only `main` CI vouches for, and runs the full E2E suite on the Mac), the pre-push hook and Dependabot's grouped config. Then `just setup` (turns the hooks on), merge any `*.fleet-ci-new` by hand, add the justfile lines it lists, and tag the critical-path tests `@critical`. Commit `ci: fleet-ci 1 (ci-sync)` and push. Check that a content-only push starts no run. Last, `gh api -X PUT repos/narendranag/wetwicket/automated-security-fixes`. The testing standard (`testing` skill) applies to the tests from here on.
-- [ ] **Resume here:** check the 2026-11-29 nightly (`gh run list --workflow nightly.yml --limit 2`). The 2026-11-28 run (46089472439) failed in `pipeline/ingest.py:312` with `KeyError: 'identifier'`: a Register fetch came back 200 with a non-CSV body although Cricsheet's files were unchanged since 2026-11-25 (both parse fine now); nothing was committed, D1 untouched. If 11-29 is green it was a one-night glitch: tick this. If it fails the same way, add a header check in `fetch()`/the Register step of `pipeline/update.py` that keeps the previous file and warns (proposed, owner chose wait-and-see). Then the owner items in Next and the "plan ready, owner's OK" plans. 📅 2026-11-29 #nightly
+- [ ] **Nightly Register guard** (due now: the case the owner set). The 2026-11-28 and 11-29 nightlies both failed in `pipeline/ingest.py:312` with `KeyError: 'identifier'` (a Register fetch returned 200 with a non-CSV body); 11-30 and 12-01 were green. Add the header check in `fetch()`/the Register step of `pipeline/update.py`: keep the previous file and warn. Then the owner items in Next and the "plan ready, owner's OK" plans. #nightly
 
 ## Next
 
@@ -35,6 +34,8 @@
 - [ ] (owner) Motion on the site, if wanted: small CSS transitions behind `prefers-reduced-motion` (as in `rain.css`, `par.css`), not Motion-Primitives — see DECISIONS 2026-10-15. Haikei SVG backgrounds remain the explore note's suggestion for this site #design **Waiting on Narendra (2026-10-24):** do you want motion at all? It is taste, not a fix. Default: no motion for now; if yes, start with a fade on the ground and match charts and on Beat the Par's reveal, behind `prefers-reduced-motion`.
 
 ## Done
+
+- [x] fleet-ci 2 (ci-sync), npm → pnpm, `/api/health` in `src/worker.ts`, deploy after green ci, Dependabot security-fix PRs on and the 14 high alerts fixed in the lockfile (2026-12-01)
 
 - [x] Design drift fixes (FIX 1, 2, 3, 5, 6, 7, KEEP 4) merged with the owner's OK and deployed: c90b75a, deploy run 46147703157 green, 9 live pages 200 (2026-11-28); worktree and local `design-drift` branch removed, remote branch kept
 - [x] Worker errors go to crashyard: `tail_consumers` in `wrangler.jsonc` (a225a92, deploy run 45325102086, 2026-11-24, crashyard brain's brief); live setting checked, crashyard session told
