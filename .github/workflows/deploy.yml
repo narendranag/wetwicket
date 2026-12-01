@@ -1,17 +1,12 @@
-# Deploy the site when its code or content changes on main.
+# Deploy the site once CI (ci.yml) is green on main, so a push ships only what CI vouches for. CI skips content-only
+# pushes (Markdown, docs/), and so does this. By hand: `just deploy` on the Mac, or run this workflow.
 name: Deploy
 
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-    paths:
-      - "src/**"
-      - "public/**"
-      - "astro.config.mjs"
-      - "package.json"
-      - "package-lock.json"
-      - "wrangler.jsonc"
-      - "scripts/deploy-ci.sh"
   workflow_dispatch:
 
 concurrency:
@@ -20,12 +15,15 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -36,4 +34,4 @@ jobs:
         run: npm run build
       - name: Build and deploy to Cloudflare
         if: env.CLOUDFLARE_API_TOKEN != ''
-        run: scripts/deploy-ci.sh "Deploy ${{ github.sha }}"
+        run: scripts/deploy-ci.sh "Deploy ${{ github.event.workflow_run.head_sha || github.sha }}"

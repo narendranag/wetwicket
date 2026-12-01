@@ -72,7 +72,11 @@ hand-offs (`docs/HANDOFF-2026-10-04-analytics.md` was completed on 2026-10-24).
      provisional; Cricsheet's record replaces each one the night it arrives. Afghanistan men's matches
      are skipped, as Cricsheet withholds them. Needs the `CRICKETDATA_API_KEY` Actions secret
      (`cricketdata.api_key` in the store).
-- **Deploy:** `.github/workflows/deploy.yml` runs on push to main.
+- **CI and deploy** (fleet-ci 2, 2026-12-01): `.github/workflows/ci.yml` runs `just test` and the build on every
+  code push (content-only pushes start nothing); `deploy.yml` deploys once `ci` is green on main. By hand:
+  `just deploy` (refuses unless CI vouches for HEAD on main), then `just smoke`.
+- **Health:** `src/worker.ts` is the Worker's entry: it answers `GET /api/health` (`{ok, version, db}`)
+  before Astro, whose `trailingSlash: 'always'` would redirect it, and hands everything else to Astro.
 - **Rain Rules analysis:** `pipeline/rain_rules.py`, `simulate.py`, `analyze.py` and
   `build_site.py` produce `public/data/replay.json`. It is rebuilt by hand, not nightly.
 - **Piece data:** `pipeline/build_pieces.py [match id …]` writes the D/L table
