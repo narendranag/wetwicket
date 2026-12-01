@@ -11,8 +11,11 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "deploy": "astro build && wrangler deploy",
-    "db:local": "wrangler d1 execute wetwicket --local --file data/d1/full.sql --yes"
+    "deploy": "scripts/deploy-ci.sh",
+    "db:local": "wrangler d1 execute wetwicket --local --file data/d1/full.sql --yes",
+    "typecheck": "astro check",
+    "lint": "biome lint .",
+    "test": "node scripts/test-dl.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.3.3",
@@ -26,6 +29,10 @@
     "esbuild": true
   },
   "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@biomejs/biome": "2.6.4",
+    "typescript": "5.9.3",
     "wrangler": "^4.142.0"
-  }
+  },
+  "packageManager": "pnpm@12.23.0"
 }

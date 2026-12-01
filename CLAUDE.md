@@ -106,12 +106,12 @@ db/schema.sql · data/reference/ (D/L 2002 table + SOURCES.md) · scripts/deploy
 ## Commands
 
 ```sh
-npm run dev                         # local site; Archive pages need the local D1 (below)
-npm run build
+pnpm dev                             # local site; Archive pages need the local D1 (below)
+pnpm build
 
 # Local database (Python venv at .venv; install with: .venv/bin/pip install -r requirements.txt)
 .venv/bin/python pipeline/ingest.py --register data/raw/register --matches data/raw/all_json
-.venv/bin/python pipeline/export_d1.py --full && npm run db:local
+.venv/bin/python pipeline/export_d1.py --full && pnpm db:local
 .venv/bin/python pipeline/update.py              # what the nightly job does
 .venv/bin/python pipeline/test_rain_rules.py     # ICC worked examples; must pass
 node scripts/test-dl.mjs                         # the same examples against public/assets/dl.js
@@ -171,7 +171,7 @@ npx wrangler d1 execute wetwicket --remote --file data/d1/delta.sql --yes
   the official ICC version. Say so wherever it's shown. The current DLS is not public.
 - **Deploy triggers:** `deploy.yml` only runs for changes under `src/`, `public/` and a few config
   files. A push that touches only `.github/`, `pipeline/` or docs deploys nothing.
-- **Local D1** starts empty. Archive pages and the Archive sitemaps return 500 in `npm run dev`
+- **Local D1** starts empty. Archive pages and the Archive sitemaps return 500 in `pnpm dev`
   until it is seeded (see Commands).
 - **Dev server:** `astro dev` runs in the background (`npx astro dev stop | status | logs`). After
   a change to `astro.config.mjs` it can fail to restart; stop it, delete `node_modules/.vite`, and

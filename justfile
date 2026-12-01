@@ -2,16 +2,16 @@
 
 setup:
     git config core.hooksPath .githooks
-    npm ci
+    pnpm install --frozen-lockfile
     python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt
 
 dev:
-    npm run dev
+    pnpm dev
 
 run: dev
 
 build:
-    npm run build
+    pnpm build
 
 # The ICC worked examples, in Python (pipeline) and in the site's JavaScript (public/assets/dl.js).
 test:

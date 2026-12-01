@@ -15,7 +15,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const keyUrl = new URL(context.request.url);
   keyUrl.searchParams.set('__v', version);
   const key = new Request(keyUrl.toString());
-  const cache = caches.default;
+  const cache = (caches as unknown as { default: Cache }).default; // Workers' CacheStorage; the DOM lib lacks it
 
   const hit = await cache.match(key);
   if (hit) {

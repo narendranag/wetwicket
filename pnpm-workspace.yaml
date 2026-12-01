@@ -1,0 +1,5 @@
+# pnpm's own settings. Build scripts run only for the packages listed true.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true

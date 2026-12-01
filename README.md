@@ -10,9 +10,9 @@ The site's structure (series, sections, URLs and content model) is described in
 ## Running the site
 
 ```sh
-npm install
-npm run dev        # http://localhost:4321
-npm run build      # static output in dist/
+pnpm install
+pnpm dev        # http://localhost:4321
+pnpm build      # static output in dist/
 ```
 
 Content lives in `src/content/`:
@@ -34,12 +34,12 @@ Cricsheet's ball-by-ball JSON and the Cricsheet Register.
 # Build the database locally and load it into a local D1 for `npm run dev`
 .venv/bin/python pipeline/ingest.py --register data/raw/register --matches data/raw/all_json
 .venv/bin/python pipeline/export_d1.py --full
-npm run db:local
+pnpm db:local
 
 # What the nightly job does (see .github/workflows/nightly.yml)
 .venv/bin/python pipeline/update.py      # conditional downloads, ingest, D1 delta, explorer data
 npx wrangler d1 execute wetwicket --remote --file data/d1/delta.sql
-npm run deploy
+pnpm deploy
 .venv/bin/python pipeline/fetch_recent.py   # provisional recent matches from CricketData.org
 npx wrangler d1 execute wetwicket --remote --file data/d1/provisional.sql
 ```

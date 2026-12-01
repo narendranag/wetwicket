@@ -61,18 +61,21 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
       - run: pip install -r requirements.txt
+      - run: pnpm lint
+      - run: pnpm typecheck
       - name: ICC worked examples (Python and dl.js)
         run: |
           python pipeline/test_rain_rules.py
           node scripts/test-dl.mjs
-      - run: npm run build
+      - run: pnpm build
