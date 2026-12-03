@@ -1,7 +1,0 @@
-{"ts": "2026-12-01T20:25:11+05:30", "actor": "main", "kind": "step", "text": "Run ci-sync . (fleet-ci)", "status": "ok"}
-{"ts": "2026-12-01T20:26:15+05:30", "actor": "main", "kind": "step", "text": "Add /api/health", "status": "ok"}
-{"ts": "2026-12-01T20:26:48+05:30", "actor": "main", "kind": "note", "text": "pre-push hook assumes pnpm; moving repo npm\u2192pnpm with lint/typecheck/test scripts", "status": "fail"}
-{"ts": "2026-12-01T20:28:21+05:30", "actor": "main", "kind": "step", "text": "Push and check CI", "status": "ok"}
-{"ts": "2026-12-01T20:29:30+05:30", "actor": "main", "kind": "step", "text": "Dependabot fixes for high alerts", "status": "ok"}
-{"ts": "2026-12-01T20:29:30+05:30", "actor": "main", "kind": "step", "text": "Tell claude-computer", "status": "ok"}
-{"ts": "2026-12-01T20:30:18+05:30", "actor": "main", "kind": "step", "text": "just deploy + ops-check", "status": "ok"}
