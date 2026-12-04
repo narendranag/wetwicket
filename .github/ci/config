@@ -2,7 +2,7 @@
 # The fleet's ci-sync never overwrites it (docs/CI.md rule 12). Plain shell: assignments only.
 #
 # FLEET_CI is the version of the shared CI files (scripts/, the workflow, the pre-push hook) this repo carries.
-FLEET_CI=2
+FLEET_CI=4
 #
 # The folder that holds the app (package.json, justfile, playwright config) when it is not the repo root, e.g. a Jekyll
 # site with the app in studio/. The git-level files (this config, scripts/ci-lib.sh, ci-green.sh, test-change.sh, the
@@ -14,7 +14,7 @@ FLEET_CI=2
 # starts a run (the `paths` filter in .github/workflows/ci.yml says the same) and needs no fresh CI to deploy
 # (scripts/ci-green.sh). CI_KEEP wins over CI_SKIP: Markdown a build, a test or a content collection reads is code.
 # Keep the workflow's `paths` list in step with these two; tests/new-app.sh in claude-computer checks the templates.
-CI_SKIP='*.md docs/*'
+CI_SKIP='*.md docs/* work/* .activity/*'
 CI_KEEP='src/* public/* test/* tests/* e2e/* content/* .github/*'
 #
 # The paths a change must pass mutate-review before it merges (space separated globs). Empty: none yet.

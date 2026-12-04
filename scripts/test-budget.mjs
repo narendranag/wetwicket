@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+// biome-ignore-all format: vendored by ci-sync, formatted for the fleet's template, not for each repo's style
 // test-budget.mjs — per-file time budgets over the test runner's own report (docs/TESTING.md, "Speed and reliability" 1).
 //
 // Usage: node scripts/test-budget.mjs [--vitest FILE]… [--junit FILE]… [--wall SECONDS] [--enforce] [--root DIR]
@@ -28,6 +28,10 @@
 // Prints the five slowest files, every file over budget, then the run total.
 // Exit codes: 0 within budget, or over budget without --enforce · 1 over budget with --enforce · 2 usage or an
 // unreadable report
+
+// Vendored by ci-sync into every repo, so the repo's own Biome formatting (quotes, semicolons, line width) is not this file's
+// business: the copy would fail `biome check` and the next ci-sync would undo any reformat. Lint still applies. The
+// suppression below must be the first line of the file, which is why there is no shebang: run it as `node scripts/test-budget.mjs`.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
