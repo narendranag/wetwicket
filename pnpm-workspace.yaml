@@ -3,3 +3,7 @@ allowBuilds:
   esbuild: true
   workerd: true
   sharp: true
+
+# ws < 8.23.0 has a high advisory (Dependabot); miniflare and the vite plugin pin older 8.x.
+overrides:
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
