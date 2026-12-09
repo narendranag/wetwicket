@@ -28,7 +28,7 @@ lint:
 deploy skip_e2e="":
     scripts/ci-green.sh
     scripts/e2e-deploy.sh {{ skip_e2e }}
-    secrets exec --only CLOUDFLARE_API_TOKEN=env.wetwicket_cloudflare_api_token -- scripts/deploy-ci.sh "just deploy $(git rev-parse --short HEAD)"
+    secrets exec --only CLOUDFLARE_API_TOKEN=env.wetwicket_cloudflare_api_token,CLOUDFLARE_ACCOUNT_ID=env.cloudflare_account_id -- scripts/deploy-ci.sh "just deploy $(git rev-parse --short HEAD)"
     just smoke
 
 e2e-full:
