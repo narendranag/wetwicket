@@ -9,7 +9,7 @@ cf() { pnpm exec cf "$@"; }
 
 cf build
 # cf logs progress to stderr, the "Worker Version ID: <uuid>" line among it, so both streams are read.
-out=$(cf workers versions create --prebuilt --message "${1:-CI deploy}" 2>&1)
+out=$(cf workers versions create --prebuilt --message "${1:-CI deploy}" 2>&1) || { echo "$out" >&2; exit 1; }
 echo "$out"
 vid=$(printf '%s\n' "$out" | grep -oE 'Worker Version ID:[[:space:]]+[0-9a-f-]{36}' | awk '{print $NF}' | tail -1 || true)
 [ -n "$vid" ] || { echo "deploy-ci: no version id in cf's output; nothing deployed" >&2; exit 1; }
