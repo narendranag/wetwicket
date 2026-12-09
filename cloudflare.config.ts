@@ -25,6 +25,9 @@ export default defineConfig({
 				id: "d168ffb9-089f-439b-8fa8-f8b3eeec1d5b",
 			}),
 			CF_VERSION_METADATA: bindings.versionMetadata(),
+			// Astro's session store. The adapter adds SESSION with no id when it's missing; pinned to the namespace
+			// Wrangler provisioned for it, so a cf deploy can't create another.
+			SESSION: bindings.kv({ id: "59ac7eafb441408395a77e54ccfcceae" }),
 		},
 	},
 });

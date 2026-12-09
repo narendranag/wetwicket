@@ -12,14 +12,14 @@
     "preview": "astro preview",
     "astro": "astro",
     "deploy": "scripts/deploy-ci.sh",
-    "db:local": "wrangler d1 execute wetwicket --local --file data/d1/full.sql --yes",
+    "db:local": "wrangler d1 execute wetwicket --local --persist-to .cloudflare/state --file data/d1/full.sql --yes",
     "typecheck": "astro check",
     "lint": "biome lint .",
     "test": "node scripts/test-dl.mjs",
     "generate-types": "cf workers types"
   },
   "dependencies": {
-    "@astrojs/cloudflare": "^15.0.0-beta.6",
+    "@astrojs/cloudflare": "15.0.0-beta.6",
     "@astrojs/markdown-satteri": "^0.4.2",
     "@astrojs/mdx": "^8.0.2",
     "@astrojs/rss": "^4.0.19",
@@ -32,10 +32,10 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@biomejs/biome": "2.6.4",
-    "@cloudflare/vite-plugin": "^2.0.0",
-    "cf": "^1.0.0",
+    "@cloudflare/vite-plugin": "2.0.1",
+    "cf": "1.0.0",
     "typescript": "5.9.3",
-    "wrangler": "^4.169.1"
+    "wrangler": "4.169.1"
   },
   "packageManager": "pnpm@12.23.0"
 }
