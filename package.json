@@ -34,7 +34,7 @@
     "@biomejs/biome": "2.6.4",
     "@cloudflare/vite-plugin": "2.0.1",
     "cf": "1.0.0",
-    "typescript": "5.9.3",
+    "typescript": "6.0.3",
     "wrangler": "4.169.1"
   },
   "packageManager": "pnpm@12.23.0"
