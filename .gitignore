@@ -32,3 +32,9 @@ data/d1/
 /work/
 /.activity/
 /.dashboard/
+
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
