@@ -4,6 +4,15 @@ allowBuilds:
   workerd: true
   sharp: true
 
+# Added by `cf migrate` (cf-trial): packages younger than pnpm's minimum release age.
+minimumReleaseAgeExclude:
+  - "@cloudflare/build-output-utils@1.0.0"
+  - "@cloudflare/config@1.0.0"
+  - "@cloudflare/runtime-types@1.0.0"
+  - cf@1.0.0
+  - miniflare@5.20261207.0
+  - "@cloudflare/vite-plugin@2.0.0"
+
 # ws < 8.23.0 has a high advisory (Dependabot); miniflare and the vite plugin pin older 8.x.
 overrides:
   "ws@>=8.0.0 <8.23.0": "^8.23.0"
