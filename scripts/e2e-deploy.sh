@@ -8,7 +8,7 @@
 #                records E2E=skipped; nothing ships on it. The deploy's escape hatch is `just deploy --skip-verify`
 #                (scripts/ship-gate.sh), which reports E2E_STATUS=skipped to production.
 #
-# Deploy mode (playwright.config.ts): a fresh server on its own port E2E_PORT (default 4319), never one already
+# Deploy mode (playwright.config.ts): a fresh server on its own port E2E_PORT (default: the first free from 4319), never one already
 # running; forbidOnly always. Workers come from FLEET_E2E_WORKERS (default 4, the fleet's setting for mini).
 # One suite at a time per machine: a lock directory ${TMPDIR:-/tmp}/fleet-e2e.lock; a second run waits with a message
 # (FLEET_E2E_LOCK_WAIT seconds between looks, default 5; FLEET_E2E_LOCK_TIMEOUT seconds in all, default 1800).
@@ -114,7 +114,14 @@ trap 'rm -rf "$lock"' EXIT
 # The suite that held the lock may have stamped this very commit while this one waited.
 skip_if_stamped
 
-say "running the full suite on ${head:0:9}: Playwright $pw, ${FLEET_E2E_WORKERS:-4} workers, port ${E2E_PORT:-4319}"
+# The first free port from 4319: another repo's dev server or a plain `playwright test` takes no lock, and one on this
+# port failed three gates before any test ran (2026-12-22).
+if [ -z "${E2E_PORT:-}" ]; then
+  E2E_PORT=4319
+  while (exec 3<>"/dev/tcp/127.0.0.1/$E2E_PORT") 2>/dev/null || (exec 3<>"/dev/tcp/::1/$E2E_PORT") 2>/dev/null; do E2E_PORT=$((E2E_PORT + 1)); done
+fi
+export E2E_PORT
+say "running the full suite on ${head:0:9}: Playwright $pw, ${FLEET_E2E_WORKERS:-4} workers, port $E2E_PORT"
 h=() # one heavy run per machine through bin/heavy when it is on the PATH, never in CI (2026-12-01)
 # HEAVY_ON=local: the run and its JSON report stay on this Mac (a thin client would send it to the Studio), as verify.sh does.
 if command -v heavy >/dev/null 2>&1 && [ -z "${CI:-}" ]; then h=(env HEAVY_ON=local heavy --); fi

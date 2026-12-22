@@ -14,6 +14,7 @@
 #   Python app      (pyproject.toml, no package.json or project.yml) just lint, then just test, when the justfile has both
 #                   recipes; else, for a uv project (a [project] table), pinned ruff check (uvx), then uv run pytest (exit 5, no
 #                   tests, is ok); any other Python repo is told "Python lint and tests not run" and passes
+# A push to main with a code change is refused unless `just verify` passed for that code (its stamp); then only Markdown runs.
 # A push of content only (CI_SKIP and CI_KEEP in .github/ci/config) runs Markdown only.
 # An app in a subfolder (CI_APP_DIR in .github/ci/config): Markdown still runs at the repo root, and
 # everything else (install, lint, typecheck, tests, content schema, the Swift checks) in that folder of the worktree.
@@ -35,10 +36,12 @@ budget="${PRE_PUSH_BUDGET:-30}"
 related_max="${PRE_PUSH_RELATED_MAX:-50}"
 start=$SECONDS
 
-sha="" changed=""
+sha="" changed="" main_sha="" main_was="" other=""
 while read -r _lref lsha rref rsha; do
   [ "$lsha" = "$zero" ] && continue # deleting a remote branch
   case "$rref" in refs/heads/*) ;; *) continue ;; esac # tags; not the local name, which is "HEAD" for HEAD:main
+  # The first push of a new repo's main is let through: its suite has nothing to compare with yet.
+  if [ "$rref" = refs/heads/main ] && [ "$rsha" != "$zero" ]; then main_sha="$lsha" main_was="$rsha"; fi
   if [ "$rsha" = "$zero" ]; then # a new branch: what isn't on the remote yet
     base="$(git merge-base "$lsha" "refs/remotes/$remote/main" 2>/dev/null || true)"
   else
@@ -50,27 +53,56 @@ while read -r _lref lsha rref rsha; do
     base=""
     changed="$changed$(git ls-tree -r --name-only "$lsha")"$'\n'
   fi
-  sha="$lsha"
+  if [ "$lsha" != "$main_sha" ]; then sha="$lsha" other=1; fi
 done
-[ -n "$sha" ] || exit 0
+[ -n "$sha$main_sha" ] || exit 0
+sha="${sha:-$main_sha}" # the steps run on the last branch that is not main; main has the gate below
 changed="$(printf '%s' "$changed" | sed '/^$/d' | sort -u)"
 
 # git exports GIT_DIR (and friends) to hooks: a command that runs git in its own temp repo would otherwise act on
 # this one. Everything below uses the worktree's own directory.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 
+say() { printf 'pre-push: %s\n' "$*" >&2; }
 tree="$(mktemp -d "${TMPDIR:-/tmp}/pre-push.XXXXXX")"
-log="$tree.log"
+log="$tree.log" gate="$tree.gate"
 cleanup() {
   cd "$repo" # not in the folder about to go: git and the shell would complain
   git -C "$repo" worktree remove --force "$tree" >/dev/null 2>&1 || rm -rf "$tree"
-  rm -f "$log"
+  rm -rf "$log" "$gate"
 }
 trap cleanup EXIT
+
+# main takes only code that `just verify` passed for (owner, 2026-12-22: a failed suite had been pushed unread). Fingerprints,
+# with the pushed commit's own scripts, say whether code changed; the stamp covers more than the steps below, so a push of main
+# alone does not run them again. A repo that never had scripts/verify.sh goes by the steps.
+if [ -n "$main_sha" ]; then
+  has() { git -C "$repo" cat-file -e "$1:scripts/verify.sh" 2>/dev/null; }
+  git -C "$repo" cat-file -e "$main_was^{commit}" 2>/dev/null ||
+    { say "push refused: main has commits you do not have yet; git pull --rebase, then push"; exit 1; }
+  if has "$main_sha"; then
+    mkdir "$gate"
+    git -C "$repo" archive "$main_sha" scripts .github/ci/config | tar -x -C "$gate"
+    print_of() { (cd "$repo" && CI_CONFIG="$gate/.github/ci/config" bash "$gate/scripts/fingerprint.sh" "$1" 2>/dev/null) || echo none; }
+    fp="$(print_of "$main_sha")"
+    stamp="$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/fleet-verify/$fp"
+    if [ "$fp" = none ] || [ "$fp" != "$(print_of "$main_was")" ]; then
+      if ! grep -qx 'result=passed' "$stamp" 2>/dev/null || ! grep -qx 'suite=just verify-suite' "$stamp"; then
+        say "push refused: \`just verify\` has not passed for ${main_sha:0:12}. Check that commit out, run it, read its result, then push (never --no-verify)"
+        exit 1
+      fi
+      say "\`just verify\` passed for the code of main"
+    fi
+  elif has "$main_was"; then
+    say "push refused: this removes scripts/verify.sh, which guards main; that is the owner's to do"
+    exit 1
+  else
+    other=1 # no gate here: the steps decide
+  fi
+fi
 git -C "$repo" worktree add --quiet --detach "$tree" "$sha"
 cd "$tree"
 
-say() { printf 'pre-push: %s\n' "$*" >&2; }
 limit="" # timeout(1) is not on a stock Mac; coreutils' is `gtimeout`
 for t in timeout gtimeout; do command -v "$t" >/dev/null 2>&1 && { limit="$t"; break; }; done
 fail=0 later=""
@@ -113,6 +145,7 @@ if [ -f scripts/ci-lib.sh ] && [ -f .github/ci/config ]; then
     if ci_is_code "$f"; then code=1; break; fi
   done <<<"$changed"
 fi
+[ -n "$other" ] || code=0 # main alone, and its gate is passed
 markdown=0
 case "$changed" in *.md*) markdown=1 ;; esac
 
