@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-commit — block commits that contain secrets. Installed by /setup, bin/new-app and bin/new-client:
+# pre-commit — block commits that contain secrets. Installed by /setup, bin/new-app and bin/new-partner --adopt:
 #   git config core.hooksPath .githooks      (this repo)
 #   cp .githooks/pre-commit .git/hooks/      (new apps)
 #   brains-audit --install-hooks             (every brain on a machine; clones don't carry hooks)

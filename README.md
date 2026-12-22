@@ -25,6 +25,15 @@ Content lives in `src/content/`:
 Interactive pieces are Astro components in `src/components/apps/`, with their scripts in
 `public/assets/` and their data in `public/data/`.
 
+## Checks and deploys
+
+There is no CI on GitHub. `just verify` runs the full suite (lint, types, the ICC worked examples, the
+build) in a clean worktree of `HEAD`, once per version of the code. `just deploy` ships `main` once
+that has passed. A push deploys nothing by itself.
+
+The nightly job below is the exception: on nights with new data it builds and deploys whatever is at
+the head of `main`, without that gate. Push to `main` only what is ready to go live.
+
 ## The Archive and the nightly update
 
 Match, player, competition and ground pages read from a Cloudflare D1 database built from

@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # skip-check.sh — a skipped E2E test must be on the allowlist, with a reason (docs/TESTING.md, "Order and honesty" 3).
 # Reads Playwright's JSON report and fails on any test whose status is `skipped` that e2e/skip-allowlist.json doesn't
-# list. A skip in the source (`test.skip`, `test.fixme`, `skipIf`, a runtime `test.skip()` per browser) still needs the
-# `Test-change:` trailer (scripts/test-change.sh); this is the check on the run itself, which also catches a skip that
+# list. It also catches a skip that
 # only happens at run time.
 #
 # Usage: scripts/skip-check.sh [RESULTS_JSON] [ALLOWLIST_JSON]
-#   RESULTS_JSON    default playwright-report/results.json (the `json` reporter in playwright.config.ts, CI only)
+#   RESULTS_JSON    default playwright-report/results.json (the `json` reporter: deploy-mode E2E asks for it, scripts/e2e-deploy.sh runs this after a passing run)
 #   ALLOWLIST_JSON  default e2e/skip-allowlist.json: an array of {spec, title, project, reason}; absent = empty list
 #     spec     the test file as Playwright's report names it, relative to testDir (e2e/): "critical.spec.ts"
 #              (a leading "e2e/" is accepted)
@@ -25,7 +24,7 @@ report="${1:-playwright-report/results.json}"
 allow="${2:-e2e/skip-allowlist.json}"
 command -v jq >/dev/null || { echo "skip-check: jq is not installed" >&2; exit 3; }
 
-# Unlike flaky-report.sh, a missing report is a failure: this runs after an E2E step that passed, which wrote one.
+# A missing report is a failure: this runs after an E2E step that passed, which wrote one.
 [ -f "$report" ] || { echo "skip-check: no $report: the E2E step wrote no JSON report, so skips can't be checked" >&2; exit 1; }
 jq -e . "$report" >/dev/null 2>&1 || { echo "skip-check: cannot read $report" >&2; exit 1; }
 

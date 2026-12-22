@@ -5,23 +5,27 @@
 #   (none)       run `playwright test` with E2E_DEPLOY=1, unless this commit already passed (the stamp)
 #   --force      run even when the stamp says it passed (`just e2e-full` uses it)
 #   --skip-e2e   the owner's alone: refused in a Claude Code session (CLAUDECODE is set). Prints a loud line and
-#                records E2E=skipped, so the deploy passes `--var E2E_STATUS:skipped` to wrangler and ops-check can
-#                report a production build shipped without the suite.
+#                records E2E=skipped; nothing ships on it. The deploy's escape hatch is `just deploy --skip-verify`
+#                (scripts/ship-gate.sh), which reports E2E_STATUS=skipped to production.
 #
 # Deploy mode (playwright.config.ts): a fresh server on its own port E2E_PORT (default 4319), never one already
 # running; forbidOnly always. Workers come from FLEET_E2E_WORKERS (default 4, the fleet's setting for mini).
 # One suite at a time per machine: a lock directory ${TMPDIR:-/tmp}/fleet-e2e.lock; a second run waits with a message
 # (FLEET_E2E_LOCK_WAIT seconds between looks, default 5; FLEET_E2E_LOCK_TIMEOUT seconds in all, default 1800).
+# After a passing run the skip check runs (scripts/skip-check.sh, next to this script) on Playwright's JSON report, which this mode
+# asks for itself (--reporter=list,json, written to playwright-report/results.json in the app's folder, whatever the
+# config's reporters say): a skipped test that e2e/skip-allowlist.json does not list fails the run, and so does a run that
+# left no report, since its skips could not be checked. Either way no stamp is written and no E2E=passed is printed.
 # The stamp, .git/e2e-stamp, records HEAD's sha, the Playwright version and `result=passed`: a retried deploy skips
 # the suite, and so does a deploy where everything since the stamped commit is content (.github/ci/config). It is
 # written only for a clean tree, since a dirty one tested something no commit holds.
-# The result of this run (passed, stamped or skipped) is written to .git/e2e-status and printed as the last line,
-# E2E=<result>.
+# The result of this run (passed, stamped, skipped, or none when there is no playwright.config.* and so nothing ran) is
+# written to .git/e2e-status and printed as the last line, E2E=<result>.
 #
 # An app in a subfolder (CI_APP_DIR in .github/ci/config) keeps this script in <dir>/scripts/ and runs it from <dir>/ (its
 # justfile does): ci-lib.sh and the config are the repo's, at the root; the stamp and status are the repo's .git files.
 #
-# Exit codes: 0 passed, stamped or skipped · 1 the suite failed, a lock timeout or --skip-e2e refused · 2 usage ·
+# Exit codes: 0 passed, stamped or skipped · 1 the suite failed, an unlisted skip or no report, a lock timeout or --skip-e2e refused · 2 usage ·
 # 3 pnpm missing · 5 no .github/ci/config
 set -euo pipefail
 # ci-lib.sh is next to this script, or, for an app in a subfolder (<dir>/scripts/), in the repo's own scripts/.
@@ -56,7 +60,7 @@ if [ "$skip" -eq 1 ]; then
 fi
 
 command -v pnpm >/dev/null || { say "pnpm is not installed"; exit "$EX_DEPS"; }
-[ -n "$(ls playwright.config.* 2>/dev/null)" ] || { say "no playwright.config.*: no suite to run"; record passed; exit 0; }
+[ -n "$(ls playwright.config.* 2>/dev/null)" ] || { say "no playwright.config.*: no suite to run, so no E2E ran (E2E=none)"; record none; exit 0; }
 
 head="$(git rev-parse HEAD)"
 clean=0
@@ -87,6 +91,8 @@ skip_if_stamped() {
   fi
 }
 skip_if_stamped
+# A failed run: no status, and no older stamp left to vouch for this same code.
+fail_run() { rm -f "$status"; if [ "$clean" -eq 1 ] && stamped; then rm -f "$stamp"; fi; }
 
 # One suite at a time on this machine.
 lock="${TMPDIR:-/tmp}/fleet-e2e.lock"
@@ -110,8 +116,19 @@ skip_if_stamped
 
 say "running the full suite on ${head:0:9}: Playwright $pw, ${FLEET_E2E_WORKERS:-4} workers, port ${E2E_PORT:-4319}"
 h=() # one heavy run per machine through bin/heavy when it is on the PATH, never in CI (2026-12-01)
-if command -v heavy >/dev/null 2>&1 && [ -z "${CI:-}" ]; then h=(heavy --); fi
-if E2E_DEPLOY=1 ${h[@]+"${h[@]}"} pnpm exec playwright test --workers "${FLEET_E2E_WORKERS:-4}"; then
+# HEAVY_ON=local: the run and its JSON report stay on this Mac (a thin client would send it to the Studio), as verify.sh does.
+if command -v heavy >/dev/null 2>&1 && [ -z "${CI:-}" ]; then h=(env HEAVY_ON=local heavy --); fi
+report="playwright-report/results.json"
+rm -f "$report" # a report left by an earlier run must not vouch for this one
+if E2E_DEPLOY=1 PLAYWRIGHT_JSON_OUTPUT_NAME="$report" ${h[@]+"${h[@]}"} pnpm exec playwright test --workers "${FLEET_E2E_WORKERS:-4}" --reporter=list,json; then
+  # A skipped test must be on e2e/skip-allowlist.json (it ran only in GitHub CI before); no report means no way to check.
+  skip_check="$(dirname "${BASH_SOURCE[0]}")/skip-check.sh"
+  [ -x "$skip_check" ] || { fail_run; say "no scripts/skip-check.sh next to this script (run ci-sync): the skips cannot be checked, so nothing ships"; exit "$EX_FAIL"; }
+  if ! "$skip_check" "$report"; then
+    fail_run
+    say "the skip check failed: nothing ships"
+    exit "$EX_FAIL"
+  fi
   if [ "$clean" -eq 1 ]; then
     printf 'sha=%s\nplaywright=%s\nresult=passed\n' "$head" "$pw" >"$stamp"
   else
@@ -119,7 +136,7 @@ if E2E_DEPLOY=1 ${h[@]+"${h[@]}"} pnpm exec playwright test --workers "${FLEET_E
   fi
   record passed
 else
-  rm -f "$status"
+  fail_run
   say "the full suite failed: nothing ships"
   exit "$EX_FAIL"
 fi
