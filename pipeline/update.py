@@ -38,17 +38,48 @@ def meta(key, value=None):
 
 
 def fetch(url, dest, since=None):
-    """Download url to dest unless it is unchanged since `since`. Returns its Last-Modified, or None."""
+    """Download url to dest unless it is unchanged since `since`. Returns its Last-Modified, or None.
+
+    Cricsheet has answered 200 with a body that isn't the file (2026-11-28): the download goes to a
+    .part file and replaces dest only if it starts as that kind of file does, else ValueError."""
+    start = b"PK" if url.endswith(".zip") else b"identifier,"
     req = urllib.request.Request(url, headers={"User-Agent": UA, **({"If-Modified-Since": since} if since else {})})
     try:
-        with urllib.request.urlopen(req, timeout=300) as r, open(dest, "wb") as f:
+        with urllib.request.urlopen(req, timeout=300) as r, open(dest + ".part", "wb") as f:
             while chunk := r.read(1 << 20):
                 f.write(chunk)
-            return r.headers.get("Last-Modified") or email.utils.formatdate(usegmt=True)
+            lm = r.headers.get("Last-Modified") or email.utils.formatdate(usegmt=True)
     except urllib.error.HTTPError as e:
         if e.code == 304:
             return None
         raise
+    with open(dest + ".part", "rb") as f:
+        head = f.read(len(start))
+    if head != start:
+        os.remove(dest + ".part")
+        raise ValueError(f"{url} answered 200 with a body that is not the file (starts {head!r})")
+    os.replace(dest + ".part", dest)
+    return lm
+
+
+def fetch_register():
+    """Fetch the Register pair if either file changed; True if it did. A bad body skips the Register tonight."""
+    dest = {url: os.path.join(RAW, "register", os.path.basename(url)) for url in REGISTER}
+    try:
+        got = [fetch(url, dest[url], meta(f"lm:{url}")) for url in REGISTER]
+        if not any(got):
+            return False
+        for url, lm in zip(REGISTER, got):
+            if not lm:  # one file changed and the other didn't: fetch both so the pair is consistent
+                fetch(url, dest[url])
+    except ValueError as e:
+        # The database keeps the people it has, and the stored Last-Modified is untouched, so the next run retries.
+        print(f"::warning::Register not updated: {e}")
+        return False
+    run("pipeline/ingest.py", "--register", os.path.join(RAW, "register"))
+    for url, lm in zip(REGISTER, got):
+        meta(f"lm:{url}", lm or email.utils.formatdate(usegmt=True))
+    return True
 
 
 def run(*args):
@@ -70,14 +101,7 @@ def main():
         run("pipeline/ingest.py", "--register", os.path.join(RAW, "register"), "--matches", full)
         changed = register_changed = True
 
-    got = [fetch(url, os.path.join(RAW, "register", os.path.basename(url)), meta(f"lm:{url}")) for url in REGISTER]
-    if any(got):
-        for url, lm in zip(REGISTER, got):
-            if not lm:  # one file changed and the other didn't: fetch both so the pair is consistent
-                fetch(url, os.path.join(RAW, "register", os.path.basename(url)))
-        run("pipeline/ingest.py", "--register", os.path.join(RAW, "register"))
-        for url, lm in zip(REGISTER, got):
-            meta(f"lm:{url}", lm or email.utils.formatdate(usegmt=True))
+    if fetch_register():
         changed = register_changed = True
         print("Register updated")
 
