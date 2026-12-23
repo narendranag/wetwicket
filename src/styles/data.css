@@ -57,6 +57,9 @@
 .search button { font: 600 15px var(--body); padding: 9px 16px; border-radius: 4px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; }
 .swings { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14.5px; }
 .swings b { font-weight: 600; margin-right: 6px; }
+.hits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px 24px; }
+.hits a { font-weight: 600; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+.hits a:hover { color: var(--accent); border-bottom-color: var(--accent); }
 .pager { display: flex; gap: 16px; font-weight: 600; }
 .chip:focus-visible, .search input:focus-visible, .search button:focus-visible, .mrow:focus-visible, .tbl a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (pointer: coarse) { .search input, .search button { min-height: 40px; } }
