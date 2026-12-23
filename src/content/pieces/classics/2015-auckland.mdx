@@ -1,0 +1,39 @@
+---
+title: "Auckland, 2015 (working title)"
+dek: "Draft. The 2015 World Cup semi-final: South Africa's innings cut to 43 overs, New Zealand set 298, and Grant Elliott's six with a ball to spare."
+author: narendra
+published: 2026-12-23
+series: rain-rules
+seriesOrder: 7
+tags: [rain-rules, duckworth-lewis, world-cup, south-africa, new-zealand, odi]
+matches: ['656491']
+draft: true
+---
+import match from '../../../data/classics/656491.json';
+import DataCredit from '../../../components/DataCredit.astro';
+import MatchStrip from '../../../components/classics/MatchStrip.astro';
+import ParChase from '../../../components/classics/ParChase.astro';
+import Moments from '../../../components/classics/Moments.astro';
+
+{/* DRAFT: the data and layout are in place; the prose is the author's to write. Nothing below the strip is
+    finished copy. From the Cricsheet record (match 656491), for whoever writes it:
+    - South Africa won the toss and batted. They were 216/3 at the end of the 38th over and finished on 281/5
+      from 43. When the rain came and how long it lasted is not in the data: check it.
+    - New Zealand's target was 298 from 43 overs. They made 299/6 from 42.5. Player of the match: GD Elliott.
+    - Against our Standard Edition par line New Zealand were ahead after 10 overs (88/2, par 70), 20 (143/3,
+      par 126) and 30 (199/4, par 187), level after 41 (275/6, par 275) and one ahead after 42 (286/6, par 285).
+    - The last over, bowled by Steyn with 12 needed, is in the Moments block ball for ball. */}
+
+<MatchStrip match={match} />
+
+<ParChase match={match} caption="New Zealand's chase against the score they needed to be level if the rain had come back for good." />
+
+<Moments moments={[
+  { when: 'Over 42.1', score: '287/6', title: 'A bye', text: 'Eleven needed from five balls.' },
+  { when: '42.2', score: '288/6', title: 'Elliott takes a single', text: 'Ten needed from four.' },
+  { when: '42.3', score: '292/6', title: 'Vettori hits a four', text: 'Six needed from three.' },
+  { when: '42.4', score: '293/6', title: 'Another bye', text: 'Elliott is back on strike. Five needed from two; four would tie the scores.' },
+  { when: '42.5', score: '299/6', title: 'Elliott hits a six', text: 'New Zealand win by four wickets with a ball to spare, and reach their first World Cup final.' },
+]} />
+
+<DataCredit note="Ball-by-ball detail of the final over is from the Cricsheet record of this match. The par scores are our own calculation: the target set on the day, scaled by the published 2002 Standard Edition table." />

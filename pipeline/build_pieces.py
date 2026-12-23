@@ -4,12 +4,13 @@
     python pipeline/build_pieces.py 65272        # also src/data/classics/<id>.json for each match id
 """
 import json
+import math
 import os
 import random
 import sqlite3
 import sys
 
-from rain_rules import SE, par_arr, par_dl_se
+from rain_rules import SE, par_arr, par_dl_se, se_resource
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "public", "data")
@@ -60,7 +61,10 @@ def game_data(con):
 
 
 def classic_data(con, match_id):
-    """A limited-overs match with the Standard Edition par after each over of the chase."""
+    """A limited-overs match with the Standard Edition par after each over of the chase.
+
+    When rain had cut Team 1's innings and revised the target, the par is the score to tie (target - 1) scaled by
+    the share of its resources the chasing side had used; for a full first innings that is par_dl_se exactly."""
     m = dict(con.execute("SELECT * FROM matches WHERE id = ?", (match_id,)).fetchone())
     inns = [dict(r) for r in con.execute("SELECT * FROM innings WHERE match_id = ? AND super_over = 0 ORDER BY inn",
                                          (match_id,))]
@@ -68,14 +72,24 @@ def classic_data(con, match_id):
     for i in inns:
         for key in ("overs_json", "fow_json", "partnerships_json"):
             i[key[:-5]] = json.loads(i.pop(key) or "[]")
-    chase = [[k, cum, w, par_dl_se(S=S, k=k, N=N, wkts2=w)] for k, _, _, cum, w in inns[1]["overs"]]
+    # Cricsheet's target for a chase that rain ended is the one worked out afterwards, so the revised target is
+    # used only when Team 1's own innings was cut short; otherwise the chase is measured against S over N overs.
+    cut = inns[0]["wkts"] < 10 and inns[0]["balls"] < N * 6
+    target, n2 = (inns[1]["target_runs"], int(inns[1]["target_overs"])) if cut and inns[1]["target_runs"] else (S + 1, N)
+    full = se_resource(n2 * 6, 0)
+    par = lambda k, w: math.floor((target - 1) * (full - se_resource(max(n2 - k, 0) * 6, w)) / full)
+    chase = [[k, cum, w, par(k, w)] for k, _, _, cum, w in inns[1]["overs"]]
     last = chase[-1][0]
+    assert target != S + 1 or n2 != N or all(c[3] == par_dl_se(S=S, k=c[0], N=N, wkts2=c[2]) for c in chase)
     return {
         "id": m["id"], "date": m["date"], "team1": m["team1"], "team2": m["team2"], "event": m["event_name"],
         "detail": m["event_detail"], "venue": m["venue"], "outcome": m["outcome_text"], "overs": N,
         "innings": [{k: i[k] for k in ("team", "runs", "wkts", "balls", "overs", "fow")} for i in inns],
+        "target": target, "target_overs": n2,
+        # Rain ended the chase: not all out, short of the target, with overs still to come.
+        "rained_out": inns[1]["wkts"] < 10 and inns[1]["runs"] < target and inns[1]["balls"] < n2 * 6,
         "chase": chase,  # [over, runs, wickets, par]
-        "sheet": [par_dl_se(S=S, k=last, N=N, wkts2=w) for w in range(10)],  # par after the last over, by wickets
+        "sheet": [par(last, w) for w in range(10)],  # par after the last over, by wickets
     }
 
 
