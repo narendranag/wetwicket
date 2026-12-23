@@ -1,0 +1,40 @@
+---
+// A rain-free chase, replayed: had rain ended it after k overs, the par each rain rule would have set, against
+// what the chasing side had. From the Rain Rules replay (match_pars, pipeline/build_site.py --pars).
+interface Props { team2: string; k: number; runs: number; wkts: number; pars: Record<string, number> }
+const { team2, k, runs, wkts, pars } = Astro.props;
+// The replay's order and colours (public/assets/replay.js).
+const RULES = [
+  ['DL-SE', 'D/L Standard Edition (2002)', 'var(--r-se)'], ['ARR', 'Average Run Rate', 'var(--r-arr)'],
+  ['DL-refit', 'D/L modern refit', 'var(--r-refit)'], ['MPO', 'Most Productive Overs', 'var(--r-mpo)'],
+  ['DL-Pro', 'D/L Professional, ICC average', 'var(--r-pro)'], ['DL-Pro-avg', 'D/L Professional, real average', 'var(--r-proavg)'],
+].filter(([id]) => id in pars);
+const scale = Math.max(runs, ...Object.values(pars)) * 1.05;
+const pc = (v: number) => `${((100 * v) / scale).toFixed(1)}%`;
+const verdict = (par: number) => (runs > par ? `${team2} win by ${runs - par}` : runs < par ? `${team2} lose by ${par - runs}` : 'A tie');
+---
+<div class="pars" style={`--at:${pc(runs)}`}>
+  {RULES.map(([id, name, color]) => (
+    <div class="rule">
+      <span class="name"><i class="swatch" style={`background:${color}`}></i>{name}</span>
+      <span class="track"><i style={`width:${pc(pars[id])};background:${color}`}></i></span>
+      <b>{pars[id]}</b>
+      <span class:list={['v', { won: runs > pars[id] }]}>{verdict(pars[id])}</span>
+    </div>
+  ))}
+  <p class="note">{team2} were {runs}/{wkts} after {k} overs: the line across the bars. Each bar is the par a rule would have set had the rain ended the match there; past it, {team2} win. The Professional Edition here is Chris Baker's 2011 reconstruction, not the ICC's own. <a href="/numbers/who-wins-when-it-rains/">Who Wins When It Rains</a> replays every such chase.</p>
+</div>
+<style>
+  .pars { display: grid; gap: 8px; }
+  .rule { display: grid; grid-template-columns: minmax(150px, 250px) minmax(80px, 1fr) 44px minmax(120px, 190px); gap: 4px 12px; align-items: center; font-size: 14.5px; }
+  .name { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .track { position: relative; height: 14px; background: var(--grid); border-radius: 2px; }
+  .track i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; }
+  .track::after { content: ''; position: absolute; left: var(--at); top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  b { text-align: right; font-variant-numeric: tabular-nums; }
+  .v { color: var(--muted); }
+  .v.won { color: var(--ink); font-weight: 600; }
+  .note { margin-top: 6px; }
+  @media (max-width: 640px) { .rule { grid-template-columns: 1fr 44px; } .track { grid-column: 1 / -1; order: 3; } .v { grid-column: 1 / -1; order: 4; } }
+</style>

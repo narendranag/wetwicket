@@ -18,6 +18,7 @@ MATCH_TABLES = {"matches": "id", "innings": "match_id", "batting": "match_id", "
                 "match_players": "match_id"}
 SMALL_TABLES = ["venues", "competitions", "teams", "meta"]
 REGISTER_TABLES = ["people", "people_names"]
+HAND_TABLES = ["match_pars"]  # rebuilt by hand (build_site.py --pars), so never in a delta
 MAX_STMT = 90_000  # D1 caps a single statement at 100 KB
 
 
@@ -59,7 +60,7 @@ def main():
             for (table,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
                 f.write(f"DROP TABLE IF EXISTS {table};\n")
             f.write(open(os.path.join(ROOT, "db", "schema.sql")).read() + "\n")
-            for table in [*MATCH_TABLES, *SMALL_TABLES, *REGISTER_TABLES]:
+            for table in [*MATCH_TABLES, *SMALL_TABLES, *REGISTER_TABLES, *HAND_TABLES]:
                 f.writelines(inserts(con, table))
     else:
         ids = sorted(set(open(CHANGED).read().split())) if os.path.exists(CHANGED) else []
