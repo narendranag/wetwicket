@@ -1,0 +1,24 @@
+---
+// The chasing side's chance of winning after each over (src/lib/winprob.ts), with the biggest swings marked.
+import type { WpPoint } from '../../lib/winprob';
+interface Props { team: string; color: string; points: WpPoint[]; marks: WpPoint[]; maxOvers: number }
+const { team, color, points, marks, maxOvers } = Astro.props;
+const W = 720, H = 220, L = 40, R = 16, T = 12, B = 32;
+const x = (o: number) => L + (o / maxOvers) * (W - L - R);
+const y = (p: number) => T + (1 - p) * (H - T - B);
+const xStep = maxOvers <= 20 ? 5 : 10;
+const xTicks = Array.from({ length: Math.floor(maxOvers / xStep) + 1 }, (_, i) => i * xStep);
+const pc = (p: number) => `${Math.round(p * 100)}%`;
+---
+<div class="chart">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${team}'s chance of winning after each over of the chase, from ${pc(points[0].p)} before the first ball`}>
+    {[0, 0.25, 0.5, 0.75, 1].map((v) => (<><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0.5 ? 'var(--muted)' : 'var(--grid)'} stroke-dasharray={v === 0.5 ? '4 4' : undefined} /><text x={L - 6} y={y(v) + 4} text-anchor="end">{pc(v)}</text></>))}
+    {xTicks.map((v) => <text x={x(v)} y={H - 12} text-anchor="middle">{v}</text>)}
+    <path d={points.map((pt, i) => `${i ? 'L' : 'M'}${x(pt.over).toFixed(1)},${y(pt.p).toFixed(1)}`).join('')} fill="none" stroke={color} stroke-width="2.5" stroke-linejoin="round" />
+    {marks.map((pt) => (
+      <circle cx={x(pt.over)} cy={y(pt.p)} r="4.5" fill={color} stroke="var(--surface)" stroke-width="2">
+        <title>{`After over ${pt.over}: ${pt.score}, ${team} ${pc(pt.p)}`}</title>
+      </circle>
+    ))}
+  </svg>
+</div>

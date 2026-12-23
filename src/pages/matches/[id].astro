@@ -4,6 +4,8 @@ import Base from '../../layouts/Base.astro';
 import DataCredit from '../../components/DataCredit.astro';
 import Worm from '../../components/data/Worm.astro';
 import Manhattan from '../../components/data/Manhattan.astro';
+import WinProb from '../../components/data/WinProb.astro';
+import { chaseWinProb, swings } from '../../lib/winprob';
 import { all, one, cacheFor } from '../../lib/db';
 import { oversFrom, score, fmtDay, genderLabel, seasonSlug } from '../../lib/cricket';
 import '../../styles/data.css';
@@ -31,6 +33,9 @@ const overs = (i: any) => JSON.parse(i.overs_json || '[]');
 const maxOvers = limited ? Math.max(m.overs || 20, ...main.map((i) => overs(i).length)) : 0;
 const manMax = Math.max(12, ...main.flatMap((i) => overs(i).map((o: number[]) => o[1])));
 const manTop = Math.ceil(manMax / 6) * 6;
+const wp = provisional ? null : chaseWinProb(m, main);
+const moments = wp ? swings(wp) : [];
+const pct = (p: number) => `${Math.round(p * 100)}%`;
 const pom: string[] = JSON.parse(m.player_of_match || '[]');
 const nameOf = Object.fromEntries(people.map((p) => [p.player_id, p.name]));
 const officials = JSON.parse(m.officials || '{}');
@@ -89,6 +94,22 @@ const player = (pid: string | null, name: string) => (pid ? `<a href="/players/$
             </div>
           ))}
         </div>
+      </section>
+    )}
+
+    {wp && (
+      <section class="panel">
+        <h2>How the chase swung</h2>
+        <div class="legend"><span><i class="swatch" style={`background:${COLORS[m.team2]}`}></i>{m.team2}'s chance of winning</span></div>
+        <WinProb team={m.team2} color={COLORS[m.team2]} points={wp} marks={moments} maxOvers={maxOvers} />
+        {moments.length > 0 && (
+          <ul class="swings">
+            {moments.map((s) => (
+              <li><b>Over {s.over}</b> {s.runs} run{s.runs === 1 ? '' : 's'}{s.wkts > 0 && `, ${s.wkts} wicket${s.wkts > 1 ? 's' : ''}`}, to {s.score}: {m.team2} {s.change > 0 ? 'up' : 'down'} from {pct(s.before)} to {pct(s.p)}</li>
+            ))}
+          </ul>
+        )}
+        <p class="note">{m.team2} began the chase at {pct(wp[0].p)}. The estimate comes from a simple model of how past chases ended from the same position: runs needed, balls left and wickets in hand. It knows nothing of who is batting or bowling, and it is a little too sure of itself at the extremes. Dots mark the overs that moved it most.</p>
       </section>
     )}
 
