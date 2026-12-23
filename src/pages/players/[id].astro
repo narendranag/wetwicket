@@ -6,7 +6,8 @@ import MatchRow from '../../components/data/MatchRow.astro';
 import DataCredit from '../../components/DataCredit.astro';
 import { all, one, cacheFor } from '../../lib/db';
 import { oversFrom, avg, rate, genderLabel } from '../../lib/cricket';
-import { batting, bowling, cricinfoUrl, cricketArchiveUrl, type BatRow, type BowlRow } from '../../lib/career';
+import Bars from '../../components/data/Bars.astro';
+import { batting, bowling, seasons, positions, cricinfoUrl, cricketArchiveUrl, type BatRow, type BowlRow } from '../../lib/career';
 import '../../styles/data.css';
 
 const { id } = Astro.params;
@@ -16,14 +17,16 @@ cacheFor(Astro.response);
 
 const NOT_SUPER = 'EXISTS (SELECT 1 FROM innings i WHERE i.match_id = x.match_id AND i.inn = x.inn AND i.super_over = 0)';
 const [bat, bowl, played, recent, teams] = await Promise.all([
-  all<BatRow>(`SELECT x.match_id, m.fmt, m.gender, x.runs, x.balls, x.fours, x.sixes, x.out FROM batting x JOIN matches m ON m.id = x.match_id WHERE x.player_id = ? AND ${NOT_SUPER}`, id),
-  all<BowlRow>(`SELECT x.match_id, m.fmt, m.gender, x.balls, x.runs, x.wkts, x.maidens, m.balls_per_over AS bpo FROM bowling x JOIN matches m ON m.id = x.match_id WHERE x.player_id = ? AND ${NOT_SUPER}`, id),
+  all<BatRow>(`SELECT x.match_id, m.fmt, m.gender, m.season, x.pos, x.runs, x.balls, x.fours, x.sixes, x.out FROM batting x JOIN matches m ON m.id = x.match_id WHERE x.player_id = ? AND ${NOT_SUPER}`, id),
+  all<BowlRow>(`SELECT x.match_id, m.fmt, m.gender, m.season, x.balls, x.runs, x.wkts, x.maidens, m.balls_per_over AS bpo FROM bowling x JOIN matches m ON m.id = x.match_id WHERE x.player_id = ? AND ${NOT_SUPER}`, id),
   all('SELECT m.fmt, COUNT(*) AS n, MIN(m.date) AS first, MAX(m.date) AS last FROM match_players mp JOIN matches m ON m.id = mp.match_id WHERE mp.player_id = ? GROUP BY m.fmt', id),
   all('SELECT m.* FROM match_players mp JOIN matches m ON m.id = mp.match_id WHERE mp.player_id = ? ORDER BY m.date DESC LIMIT 15', id),
   all('SELECT mp.team, COUNT(*) AS n FROM match_players mp WHERE mp.player_id = ? GROUP BY mp.team ORDER BY n DESC LIMIT 8', id),
 ]);
 const batStats = batting(bat);
 const bowlStats = bowling(bowl.filter((b) => b.balls > 0));
+const bySeason = seasons(bat, bowl.filter((b) => b.balls > 0));
+const byPos = positions(bat);
 const matchesByFmt = Object.fromEntries(played.map((r) => [r.fmt, r.n]));
 const total = played.reduce((s, r) => s + r.n, 0);
 const first = played.map((r) => r.first).sort()[0];
@@ -81,6 +84,25 @@ const gender = recent[0]?.gender;
             </tbody>
           </table>
         </div>
+      </section>
+    )}
+
+    {(bySeason.length > 0 || byPos.length > 0) && (
+      <section class="grid2">
+        {bySeason.length > 0 && (
+          <div class="panel">
+            <h2>Season by season</h2>
+            {bySeason.map((f) => (<><div class="kicker">{f.fmt} · {f.what.toLowerCase()}</div><Bars label={`${f.fmt}: ${f.what.toLowerCase()} by season`} bars={f.bars} /></>))}
+            <p class="note">One bar a season: runs, or wickets for a player who is mostly a bowler in that format. Hover a bar for both.</p>
+          </div>
+        )}
+        {byPos.length > 0 && (
+          <div class="panel">
+            <h2>By batting position</h2>
+            {byPos.map((f) => (<><div class="kicker">{f.fmt} · average</div><Bars label={`${f.fmt}: batting average by position`} bars={f.bars} every={1} /></>))}
+            <p class="note">Batting average at each place in the order. Paler bars are fewer than five innings; hover a bar for runs, innings and strike rate.</p>
+          </div>
+        )}
       </section>
     )}
 

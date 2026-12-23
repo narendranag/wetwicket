@@ -1,0 +1,24 @@
+---
+// A small bar chart: one bar per label, a hover title on each. Pale bars are thin samples and don't set the scale.
+interface Props { label: string; bars: { label: string; value: number; title: string; pale?: boolean }[]; every?: number }
+const { label, bars, every = bars.length > 14 ? Math.ceil(bars.length / 10) : 1 } = Astro.props;
+const W = 720, H = 150, L = 36, R = 8, T = 16, B = 26;
+const bw = (W - L - R) / bars.length;
+const peak = Math.max(1, ...bars.map((b) => (b.pale ? 0 : b.value)));
+const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => peak / s <= 4) ?? 10000;
+const yMax = Math.ceil(peak / step) * step;
+const y = (v: number) => T + (1 - Math.min(v, yMax) / yMax) * (H - T - B);
+const yTicks = Array.from({ length: yMax / step + 1 }, (_, i) => i * step);
+---
+<div class="chart">
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+    {yTicks.map((v) => (<><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="var(--grid)" /><text x={L - 6} y={y(v) + 4} text-anchor="end">{v}</text></>))}
+    {bars.map((b, i) => (
+      <g>
+        <title>{b.title}</title>
+        {i % every === 0 && <text x={L + (i + 0.5) * bw} y={H - 8} text-anchor="middle">{b.label}</text>}
+        <rect x={L + i * bw + Math.min(3, bw / 6)} y={y(b.value)} width={Math.max(1, bw - 2 * Math.min(3, bw / 6))} height={Math.max(b.value ? 1 : 0, y(0) - y(b.value))} fill={b.pale ? 'var(--likely)' : 'var(--accent)'} rx="1.5" />
+      </g>
+    ))}
+  </svg>
+</div>
