@@ -12,8 +12,19 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 const day = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-let over = [], balls = [], best = null;
+let over = [], balls = [], best = null, mode = "daily";
 try { best = JSON.parse(localStorage.getItem("btp-best")); } catch (e) {}
+
+// Today's over: the same six chases for everyone, picked by a PRNG (mulberry32) seeded with the UTC date
+// from the pool in id order. What you have played of it is kept, so a reload can't replay a ball.
+const TODAY = new Date().toISOString().slice(0, 10);
+function dailyOver() {
+  let a = +TODAY.replaceAll("-", "");
+  const rand = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const pool = [...CHASES].sort((x, y) => (x.id < y.id ? -1 : 1));
+  return Array.from({ length: 6 }, () => pool.splice(Math.floor(rand() * pool.length), 1)[0]);
+}
+const played = () => { try { const d = JSON.parse(localStorage.getItem("btp-daily")); return d && d.date === TODAY ? d.balls : []; } catch (e) { return []; } };
 
 const shot = (c, guess) => {
   const miss = Math.abs(guess - c.par);
@@ -34,6 +45,12 @@ function board() {
 }
 
 function newOver() {
+  for (const b of document.querySelectorAll("#modes button")) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+  if (mode === "daily") {
+    over = dailyOver();
+    balls = played();
+    return balls.length === 6 ? summary() : face();
+  }
   const pool = [...CHASES];
   over = Array.from({ length: 6 }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   balls = [];
@@ -79,6 +96,7 @@ function reveal(c, guess) {
   window.useInteractive?.("beat-the-par");
   const runs = shot(c, guess);
   balls.push(runs);
+  if (mode === "daily") { try { localStorage.setItem("btp-daily", JSON.stringify({ date: TODAY, balls })); } catch (e) {} }
   board();
   const miss = Math.abs(guess - c.par), lead = c.runs - c.par;
   const dl = lead > 0 ? `${esc(c.team2)} were ${plural(lead, "run")} ahead of par and would have won.`
@@ -117,16 +135,17 @@ function summary() {
   const line = t.wkts >= 3 ? "The par sheet wins this one." : t.runs >= 24 ? "Frank and Tony would have you on the committee."
     : t.runs >= 15 ? "A tidy over. You read the wickets well." : t.runs >= 8 ? "Ones and twos. Wickets in hand count for more than you think."
       : "Tough over. Remember: every wicket down pushes the par up.";
-  const share = `Beat the Par: ${balls.map(b => (b === 0 ? "•" : b)).join(" ")} (${scoreText(t)})\nhttps://wetwicket.com/nets/beat-the-par/`;
+  const daily = mode === "daily";
+  const share = `Beat the Par${daily ? `, ${day(TODAY)}` : ""}: ${balls.map(b => (b === 0 ? "•" : b)).join(" ")} (${scoreText(t)})\nhttps://wetwicket.com/nets/beat-the-par/`;
   $("card").innerHTML = `
-    <div class="eyebrow">End of the over${beaten ? " · your best yet" : ""}</div>
+    <div class="eyebrow">${daily ? `Today's over · ${day(TODAY)}` : "End of the over"}${beaten ? " · your best yet" : ""}</div>
     <div class="call">${t.runs} for ${t.wkts}</div>
-    <p class="ask">${line}</p>
+    <p class="ask">${line}${daily ? " A new over comes at midnight UTC, the same six chases for everyone." : ""}</p>
     <div class="entry">
-      <button type="button" class="go" id="again">Another over</button>
+      <button type="button" class="go" id="again">${daily ? "Practise with a random over" : "Another over"}</button>
       <button type="button" class="step wide" id="copy">Copy your over</button>
     </div>`;
-  $("again").addEventListener("click", newOver);
+  $("again").addEventListener("click", () => { mode = "practice"; newOver(); });
   $("copy").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(share); $("copy").textContent = "Copied"; } catch (e) { $("copy").textContent = "Couldn't copy"; }
   });
@@ -138,5 +157,9 @@ $("bands").innerHTML = BANDS.ODI.map(([, runs], i) =>
   `<tr><td>${upTo(BANDS.ODI, i)} runs</td><td>${upTo(BANDS.T20I, i)}</td><td>${runs === 0 ? "a dot ball" : runs}</td></tr>`).join("")
   + `<tr><td>more than ${BANDS.ODI[5][0]}</td><td>more than ${BANDS.T20I[5][0]}</td><td>a wicket</td></tr>`;
 
+$("modes").addEventListener("click", e => {
+  const m = e.target.dataset?.mode;
+  if (m && m !== mode) { mode = m; newOver(); }
+});
 newOver();
 })();

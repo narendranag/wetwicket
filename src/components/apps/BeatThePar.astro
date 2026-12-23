@@ -9,6 +9,11 @@ import '../../styles/par.css';
     <p class="lede">A real chase, stopped where it never was. The rain comes, nobody goes back out, and Duckworth–Lewis has to name the score the chasing side should have had by now. You get one guess a ball. Land close and it goes for runs. Miss by a street and you're out.</p>
   </header>
 
+  <div class="seg" id="modes" role="group" aria-label="Which over">
+    <button type="button" data-mode="daily" aria-pressed="true">Today's over</button>
+    <button type="button" data-mode="practice" aria-pressed="false">Practice</button>
+  </div>
+
   <div class="board" aria-label="This over">
     <ol class="balls" id="balls"></ol>
     <div class="total"><span class="eyebrow">This over</span><b id="total">0/0</b></div>
@@ -24,6 +29,7 @@ import '../../styles/par.css';
       <tbody id="bands"></tbody>
     </table></div>
     <p>The par is the Duckworth–Lewis <b>Standard Edition</b> par, from the published 2002 table: Team 1's score multiplied by the share of resources the chasing side has used, rounded down. International matches now use DLS software that isn't public, so the real number on the day could differ by a run or two for ordinary totals, and by more for very big ones.</p>
+    <p><b>Today's over</b> is the same six chases for everyone, chosen afresh each day at midnight UTC; you get one go at it. <b>Practice</b> deals a random over as often as you like.</p>
     <p>Every chase is a real international that finished without rain. We chose the over at which to stop it. <a href="/scorebook/dl-calculator/">Work out any par yourself</a> with the calculator.</p>
   </details>
 </div>
