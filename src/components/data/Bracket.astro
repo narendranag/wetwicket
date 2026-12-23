@@ -1,0 +1,33 @@
+---
+// A competition's knockout matches, one column a round, earliest on the left; the winner of each tie is in bold.
+import { score, fmtDay, type Summary } from '../../lib/cricket';
+interface Props { rounds: { label: string; matches: Record<string, any>[] }[] }
+const { rounds } = Astro.props;
+const line = (m: Record<string, any>, team: string) =>
+  (JSON.parse(m.summary || '[]') as Summary[]).filter((s) => !s.super_over && s.team === team).map((s) => score(s.runs, s.wkts, s.declared)).join(' & ');
+---
+<div class="bracket" style={`--rounds:${rounds.length}`}>
+  {rounds.map((r) => (
+    <div class="round">
+      <div class="kicker">{r.label}</div>
+      {r.matches.map((m) => (
+        <a class="tie" href={`/matches/${m.id}/`}>
+          <span class="when">{m.event_detail} · {fmtDay(m.date)}</span>
+          {[m.team1, m.team2].map((t) => <span class:list={['side', { won: m.winner === t }]}><span>{t}</span><span class="sc">{line(m, t)}</span></span>)}
+          {!m.winner && <span class="when">{m.outcome_text}</span>}
+        </a>
+      ))}
+    </div>
+  ))}
+</div>
+<style>
+  .bracket { display: grid; grid-template-columns: repeat(var(--rounds), minmax(210px, 1fr)); gap: 14px; overflow-x: auto; }
+  .round { display: grid; gap: 10px; align-content: start; }
+  .tie { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; color: inherit; text-decoration: none; background: var(--surface); }
+  .tie:hover { border-color: var(--accent); }
+  .tie:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .when { font: 500 11px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .side { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; color: var(--muted); }
+  .side.won { font-weight: 600; color: var(--ink); }
+  .sc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+</style>
