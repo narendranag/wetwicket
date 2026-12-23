@@ -6,8 +6,9 @@ import Worm from '../../components/data/Worm.astro';
 import Manhattan from '../../components/data/Manhattan.astro';
 import WinProb from '../../components/data/WinProb.astro';
 import { chaseWinProb, swings } from '../../lib/winprob';
+import ParStrip from '../../components/data/ParStrip.astro';
 import { all, one, cacheFor } from '../../lib/db';
-import { oversFrom, score, fmtDay, genderLabel, seasonSlug } from '../../lib/cricket';
+import { oversFrom, score, fmtDay, genderLabel, seasonSlug, teamSlug } from '../../lib/cricket';
 import '../../styles/data.css';
 
 const { id } = Astro.params;
@@ -15,12 +16,13 @@ const m = await one('SELECT * FROM matches WHERE id = ?', id);
 if (!m) return new Response(null, { status: 404, statusText: 'Match not found' });
 cacheFor(Astro.response);
 
-const [innings, batting, bowling, venue, people] = await Promise.all([
+const [innings, batting, bowling, venue, people, replay] = await Promise.all([
   all('SELECT * FROM innings WHERE match_id = ? ORDER BY inn', id),
   all('SELECT * FROM batting WHERE match_id = ? ORDER BY inn, pos', id),
   all('SELECT * FROM bowling WHERE match_id = ? ORDER BY inn, pos', id),
   one('SELECT * FROM venues WHERE id = ?', m.venue_id),
   all('SELECT mp.team, mp.player_id, mp.name FROM match_players mp WHERE mp.match_id = ?', id),
+  one('SELECT * FROM match_pars WHERE match_id = ?', id), // rain-free chases in the Rain Rules replay only
 ]);
 // A provisional match (pipeline/fetch_recent.py) has its result and innings totals only, until
 // Cricsheet publishes it and it is replaced.
@@ -57,7 +59,7 @@ const player = (pid: string | null, name: string) => (pid ? `<a href="/players/$
         <span>{genderLabel(m.gender)} {m.fmt}</span>
         {m.competition_id && (<><span aria-hidden="true">/</span><a href={`/competitions/${m.competition_id}/${seasonSlug(m.season)}/`}>{m.event_name} {m.season}</a></>)}
       </div>
-      <h1>{m.team1} v {m.team2}</h1>
+      <h1>{provisional ? <>{m.team1} v {m.team2}</> : <><a href={`/teams/${teamSlug(m.team1, m.gender)}/`}>{m.team1}</a> v <a href={`/teams/${teamSlug(m.team2, m.gender)}/`}>{m.team2}</a></>}</h1>
       <p class="sub">
         {m.event_detail && <>{m.event_detail} · </>}
         {m.venue && <>{m.venue_id ? <a href={`/grounds/${m.venue_id}/`}>{venue?.name ?? m.venue}</a> : m.venue}{m.venue_id && m.city && m.city !== venue?.name ? `, ${m.city}` : ''} ·</>}
@@ -110,6 +112,13 @@ const player = (pid: string | null, name: string) => (pid ? `<a href="/players/$
           </ul>
         )}
         <p class="note">{m.team2} began the chase at {pct(wp[0].p)}. The estimate comes from a simple model of how past chases ended from the same position: runs needed, balls left and wickets in hand. It knows nothing of who is batting or bowling, and it is a little too sure of itself at the extremes. Dots mark the overs that moved it most.</p>
+      </section>
+    )}
+
+    {replay && (
+      <section class="panel">
+        <h2>If rain had stopped play after {replay.k} overs</h2>
+        <ParStrip team2={m.team2} k={replay.k} runs={replay.runs} wkts={replay.wkts} pars={JSON.parse(replay.pars_json)} />
       </section>
     )}
 

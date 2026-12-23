@@ -65,10 +65,12 @@ Supporting pages: `/` (front page), `/tags/<tag>/`, `/authors/<author>/`, `/glos
 /tags/<tag>/  /authors/<slug>/  /glossary/#<term>
 
 /matches/?fmt=&gender=&rain=&page=        The Archive: every match, newest first
-/matches/<cricsheet-id>/                  Scorecard, worm, Manhattan, fall of wickets, partnerships
-/players/?q=   /players/<register-id>/    Search; career numbers by format, links out via the Register
-/competitions/<slug>/<season>/            e.g. /competitions/indian-premier-league/2023/ ("2023/24" -> "2023-24")
+/matches/<cricsheet-id>/                  Scorecard, worm, Manhattan, win probability, the replay's pars, partnerships
+/players/?q=   /players/<register-id>/    Search; career numbers by format, by season and by batting position
+/teams/   /teams/<slug>/                   Record by format and year, head to head, grounds (women's sides end -women)
+/competitions/<slug>/<season>/            Standings per group with points where we know the rule, knockout bracket ("2023/24" -> "2023-24")
 /grounds/<slug>/                          How the ground plays, by format
+/search/?q=                               One box over teams, players, grounds, competitions and matches (noindex)
 ```
 
 ## The Archive

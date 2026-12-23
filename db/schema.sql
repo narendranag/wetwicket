@@ -41,6 +41,8 @@ CREATE INDEX IF NOT EXISTS matches_date ON matches (date DESC);
 CREATE INDEX IF NOT EXISTS matches_comp ON matches (competition_id, season);
 CREATE INDEX IF NOT EXISTS matches_venue ON matches (venue_id, date DESC);
 CREATE INDEX IF NOT EXISTS matches_fmt ON matches (fmt, gender, date DESC);
+CREATE INDEX IF NOT EXISTS matches_team1 ON matches (team1, gender);
+CREATE INDEX IF NOT EXISTS matches_team2 ON matches (team2, gender);
 
 CREATE TABLE IF NOT EXISTS innings (
   match_id TEXT NOT NULL,
@@ -103,8 +105,21 @@ CREATE TABLE IF NOT EXISTS venues (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT, country TEXT
 );
 
+-- One row per team name and gender, rebuilt by ingest.py. A women's side's id ends -women (teamSlug in cricket.ts).
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, gender TEXT NOT NULL, team_type TEXT,
+  matches INTEGER, first TEXT, last TEXT
+);
+
 CREATE TABLE IF NOT EXISTS competitions (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, team_type TEXT, gender TEXT, fmt TEXT
+);
+
+-- The Rain Rules replay on match pages: what each rule's par would have been had rain ended a rain-free chase
+-- after k overs (30 of 50, 10 of 20). Rebuilt by hand with the replay (pipeline/build_site.py --pars), not nightly.
+CREATE TABLE IF NOT EXISTS match_pars (
+  match_id TEXT PRIMARY KEY, k INTEGER NOT NULL, runs INTEGER NOT NULL, wkts INTEGER NOT NULL,
+  pars_json TEXT NOT NULL             -- {"ARR": 126, "MPO": 188, "DL-SE": 95, "DL-Pro": 85, "DL-Pro-avg": 81, "DL-refit": 81}
 );
 
 CREATE TABLE IF NOT EXISTS meta (

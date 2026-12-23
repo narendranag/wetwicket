@@ -5,7 +5,9 @@ import ArchiveNav from '../../../components/data/ArchiveNav.astro';
 import MatchRow from '../../../components/data/MatchRow.astro';
 import DataCredit from '../../../components/DataCredit.astro';
 import { all, one, cacheFor } from '../../../lib/db';
-import { genderLabel, avg, rate, oversFrom, seasonFromSlug, type Summary } from '../../../lib/cricket';
+import { genderLabel, avg, rate, oversFrom, seasonFromSlug, teamSlug, type Summary } from '../../../lib/cricket';
+import Bracket from '../../../components/data/Bracket.astro';
+import { ruleFor, knockoutRound, groupOf } from '../../../lib/competitions';
 import '../../../styles/data.css';
 
 const { id } = Astro.params;
@@ -26,20 +28,27 @@ const [runs, wkts] = await Promise.all([
        GROUP BY x.player_id ORDER BY wkts DESC, runs ASC LIMIT 10`, id, season),
 ]);
 
-// Standings for limited-overs competitions: group-stage matches only, with net run rate.
+// Standings, one table per stage or group, from league matches only. With a points rule (src/lib/competitions.ts)
+// sides are ranked on points, then net run rate; without one, on wins, then net run rate.
 // For NRR a side bowled out counts as having faced its full allocation of overs.
 const limited = !['Test', 'First-class'].includes(comp.fmt);
-const KNOCKOUT = /final|semi|qualifier|eliminator|play-?off|knockout|quarter/i;
-type Row = { team: string; p: number; w: number; l: number; t: number; nr: number; rf: number; bf: number; ra: number; bb: number };
-const table = new Map<string, Row>();
-const row = (t: string) => table.get(t) ?? (table.set(t, { team: t, p: 0, w: 0, l: 0, t: 0, nr: 0, rf: 0, bf: 0, ra: 0, bb: 0 }), table.get(t)!);
+const rule = ruleFor(id!, season);
+const points = rule && 'win' in rule ? rule : null;
+type Row = { team: string; p: number; w: number; l: number; t: number; d: number; nr: number; rf: number; bf: number; ra: number; bb: number };
+const tables = new Map<string, Map<string, Row>>();
+const knockouts = new Map<number, Record<string, any>[]>();
 for (const m of matches) {
-  if (KNOCKOUT.test(m.event_detail ?? '')) continue;
+  const round = knockoutRound(m.event_detail);
+  if (round !== null) { knockouts.set(round, [...(knockouts.get(round) ?? []), m]); continue; }
+  const group = groupOf(m.event_detail);
+  const table = tables.get(group) ?? tables.set(group, new Map()).get(group)!;
+  const row = (t: string) => table.get(t) ?? table.set(t, { team: t, p: 0, w: 0, l: 0, t: 0, d: 0, nr: 0, rf: 0, bf: 0, ra: 0, bb: 0 }).get(t)!;
   const inns: Summary[] = JSON.parse(m.summary || '[]').filter((s: Summary) => !s.super_over);
   const [a, b] = [row(m.team1), row(m.team2)];
   a.p++; b.p++;
   if (m.winner) { (m.winner === m.team1 ? a : b).w++; (m.winner === m.team1 ? b : a).l++; }
   else if (m.result === 'tie') { a.t++; b.t++; }
+  else if (m.result === 'draw') { a.d++; b.d++; }
   else { a.nr++; b.nr++; }
   if (limited && m.winner && inns.length === 2 && !m.method) {
     const quota = (m.overs || 20) * (m.balls_per_over || 6);
@@ -50,8 +59,10 @@ for (const m of matches) {
   }
 }
 const nrr = (r: Row) => (r.bf && r.bb ? (r.rf / r.bf - r.ra / r.bb) * 6 : null);
-const standings = [...table.values()].sort((x, y) => y.w * 2 + y.t + y.nr - (x.w * 2 + x.t + x.nr) || (nrr(y) ?? 0) - (nrr(x) ?? 0));
-const showTable = standings.length > 2 && standings.some((r) => r.p > 1);
+const pts = (r: Row) => (points ? r.w * points.win + r.t * points.tie + r.nr * points.nr : r.w * 2 + r.t + r.nr);
+const groups = [...tables].map(([label, t]) => ({ label, rows: [...t.values()].sort((x, y) => pts(y) - pts(x) || (nrr(y) ?? 0) - (nrr(x) ?? 0) || x.l - y.l) }))
+  .filter((g) => g.rows.length > 2 && g.rows.some((r) => r.p > 1)).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }));
+const rounds = [...knockouts].sort((a, b) => a[0] - b[0]).map(([, ms]) => ({ label: [...new Set(ms.map((m) => m.event_detail))].join(' · '), matches: ms }));
 const champion = matches.find((m) => /^final/i.test(m.event_detail ?? ''))?.winner;
 ---
 <Base title={`${comp.name} ${season}`} description={`${comp.name} ${season}: ${matches.length} matches, results, standings and top performers.`}>
@@ -63,22 +74,35 @@ const champion = matches.find((m) => /^final/i.test(m.event_detail ?? ''))?.winn
       <p class="sub">{matches.length} matches{champion && <> · won by <b>{champion}</b></>}</p>
     </header>
 
-    {showTable && (
+    {groups.map((g) => (
         <section class="panel">
-          <h2>Standings</h2>
+          <h2>{g.label || 'Standings'}</h2>
           <div class="tbl">
             <table>
-              <thead><tr><th>Team</th><th class="r">P</th><th class="r">W</th><th class="r">L</th><th class="r">T</th><th class="r">NR</th>{limited && <th class="r">NRR</th>}</tr></thead>
+              <thead><tr><th>Team</th><th class="r">P</th><th class="r">W</th><th class="r">L</th><th class="r">T</th>{!limited && <th class="r">D</th>}<th class="r">NR</th>{limited && <th class="r">NRR</th>}{points && <th class="r">Pts</th>}</tr></thead>
               <tbody>
-                {standings.map((r) => (
-                  <tr><td>{r.team}</td><td class="r">{r.p}</td><td class="r"><b>{r.w}</b></td><td class="r">{r.l}</td><td class="r">{r.t}</td><td class="r">{r.nr}</td>
-                    {limited && <td class="r">{nrr(r) === null ? '–' : (nrr(r)! >= 0 ? '+' : '') + nrr(r)!.toFixed(3)}</td>}</tr>
+                {g.rows.map((r) => (
+                  <tr><td><a href={`/teams/${teamSlug(r.team, comp.gender)}/`}>{r.team}</a></td><td class="r">{r.p}</td><td class="r"><b>{r.w}</b></td><td class="r">{r.l}</td><td class="r">{r.t}</td>{!limited && <td class="r">{r.d}</td>}<td class="r">{r.nr}</td>
+                    {limited && <td class="r">{nrr(r) === null ? '–' : (nrr(r)! >= 0 ? '+' : '') + nrr(r)!.toFixed(3)}</td>}{points && <td class="r"><b>{pts(r)}</b></td>}</tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p class="note">Group-stage matches only. Points systems differ between competitions, so teams are ranked on wins, then net run rate, which is worked out here from the scorecards.</p>
         </section>
+    ))}
+    {groups.length > 0 && (
+      <p class="note">
+        League matches only.{' '}
+        {points ? `Points: ${points.win} for a win, ${points.tie} for a tie${points.nr === points.tie ? ' or' : `, ${points.nr} for`} a no result; level sides are split on net run rate, worked out here from the scorecards. Penalties and matches awarded off the field aren't in the data, so a table can differ from the official one.`
+          : rule && 'cannot' in rule ? `${rule.cannot}, so sides are ranked here on wins.`
+          : `Points systems differ between competitions and this one's isn't in our table, so sides are ranked on wins${limited ? ', then net run rate, worked out here from the scorecards' : ''}.`}
+      </p>
+    )}
+    {rounds.length > 0 && (
+      <section class="panel">
+        <h2>Knockouts</h2>
+        <Bracket rounds={rounds} />
+      </section>
     )}
     <div class="grid2">
       <section class="panel">

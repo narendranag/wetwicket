@@ -1,0 +1,44 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import ArchiveNav from '../../components/data/ArchiveNav.astro';
+import DataCredit from '../../components/DataCredit.astro';
+import { all, cacheFor } from '../../lib/db';
+import '../../styles/data.css';
+
+cacheFor(Astro.response);
+const rows = await all('SELECT * FROM teams ORDER BY matches DESC, name');
+const GROUPS = [
+  ['international', 'male', "Men's international sides"], ['international', 'female', "Women's international sides"],
+  ['club', 'male', "Men's clubs, counties and franchises"], ['club', 'female', "Women's clubs, counties and franchises"],
+].map(([type, gender, label]) => ({ label, id: `${gender === 'male' ? 'men' : 'women'}-${type}`, teams: rows.filter((r) => (r.team_type === 'international' ? 'international' : 'club') === type && r.gender === gender) }));
+---
+<Base title="Teams" description="Every team in the Wet Wicket archive: results by format and year, head-to-head records and the grounds they play on.">
+  <div class="d-page">
+    <ArchiveNav />
+    <header class="d-head">
+      <h1>Teams</h1>
+      <p class="sub">{rows.length} sides. A franchise that changed its name appears under each name it played as.</p>
+    </header>
+    <nav class="filters" aria-label="Kinds of team">
+      {GROUPS.map((g) => <a class="chip" href={`#${g.id}`}>{g.label}</a>)}
+    </nav>
+    {GROUPS.map((g) => (
+      <section class="panel" id={g.id}>
+        <h2>{g.label} <span class="muted">{g.teams.length}</span></h2>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Team</th><th class="r">Matches</th><th>Span</th></tr></thead>
+            <tbody>
+              {g.teams.map((t) => (
+                <tr><td><a href={`/teams/${t.id}/`}>{t.name}</a></td><td class="r">{t.matches}</td>
+                  <td>{t.first.slice(0, 4)}{t.last.slice(0, 4) !== t.first.slice(0, 4) ? `–${t.last.slice(0, 4)}` : ''}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))}
+  </div>
+  <DataCredit />
+</Base>

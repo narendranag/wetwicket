@@ -1,4 +1,10 @@
-"""Export the data the site reads: public/data/rain.json (rain-hit matches) and public/data/replay.json (analysis)."""
+"""Export the data the site reads: public/data/rain.json (rain-hit matches) and public/data/replay.json (analysis).
+
+    python pipeline/build_site.py              # both files
+    python pipeline/build_site.py --rain-only  # rain.json only (the nightly job)
+    python pipeline/build_site.py --pars       # the replay's pars for match pages: the match_pars table and
+                                               # data/d1/pars.sql (apply with wrangler d1 execute --file)
+"""
 import json
 import math
 import os
@@ -70,7 +76,29 @@ def replay_data():
     }
 
 
+def pars_data():
+    """Each rule's par at the midpoint of every replayed chase, for /matches/<id>/ (ParStrip.astro)."""
+    from export_d1 import inserts
+    sim = pd.read_pickle(os.path.join(ROOT, "data", "sim_chases.pkl"))
+    mid = sim[sim.k == sim.N.map({50: 30, 20: 10})]
+    con = sqlite3.connect(DB)
+    con.executescript(open(os.path.join(ROOT, "db", "schema.sql")).read())
+    con.execute("DELETE FROM match_pars")
+    con.executemany("INSERT INTO match_pars VALUES (?, ?, ?, ?, ?)", [
+        (r.match_id, int(r.k), int(r.runs), int(r.wkts),
+         json.dumps({k: math.floor(getattr(r, f"par_{k}".replace("-", "_"))) for k in RULES}, separators=(",", ":")))
+        for r in mid.rename(columns=lambda c: c.replace("-", "_")).itertuples(index=False)])
+    con.commit()
+    path = os.path.join(ROOT, "data", "d1", "pars.sql")
+    with open(path, "w") as f:
+        f.write("DELETE FROM match_pars;\n")
+        f.writelines(inserts(con, "match_pars"))
+    print(f"-> {path} ({len(mid)} matches)")
+
+
 def main():
+    if "--pars" in sys.argv:
+        return pars_data()
     os.makedirs(OUT, exist_ok=True)
     write("rain.json", rain_data())
     if "--rain-only" not in sys.argv:  # the replay analysis is rebuilt by hand, not nightly

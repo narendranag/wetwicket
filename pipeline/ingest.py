@@ -301,6 +301,18 @@ def fix_venues(con):
     return fixed
 
 
+def rebuild_teams(con):
+    """One row per team name and gender, for /teams/. Renamed franchises stay separate teams."""
+    con.execute("DELETE FROM teams")
+    rows = con.execute("""SELECT t, gender, MAX(team_type), COUNT(*), MIN(date), MAX(date)
+                          FROM (SELECT team1 AS t, gender, team_type, date FROM matches
+                                UNION ALL SELECT team2, gender, team_type, date FROM matches)
+                          GROUP BY t, gender""").fetchall()
+    con.executemany("INSERT INTO teams VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    [(slug(t) + ("-women" if g == "female" else ""), t, g, *rest) for t, g, *rest in rows])
+    con.commit()
+
+
 def ingest_register(con, folder):
     cur = con.cursor()
     cur.execute("DELETE FROM people")
@@ -334,6 +346,7 @@ def main():
         con.execute("INSERT OR REPLACE INTO meta VALUES ('last_ingest', ?)", (now,))
         con.execute("INSERT OR REPLACE INTO meta VALUES ('latest_match', (SELECT MAX(date) FROM matches))")
         con.commit()
+    rebuild_teams(con)
 
 
 if __name__ == "__main__":
