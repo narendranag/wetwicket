@@ -13,6 +13,10 @@ const EXAMPLES = [
   { name: "A delayed chase", n: 45, g50: 245, s: 212, stops1: [], n2: "35", s2: "", stops2: [] },
   { name: "Rain mid-chase", n: 50, g50: 245, s: 250, stops1: [], n2: "", s2: "",
     stops2: [{ bowled: "12", wkts: 1, length: "40" }] },
+  { name: "Too short to count", n: 50, g50: 245, s: 240, stops1: [], n2: "", s2: 96,
+    stops2: [{ bowled: "17.3", wkts: 2, ended: true }] },
+  { name: "Five penalty runs", n: 50, g50: 245, s: 250, stops1: [], n2: "", s2: "", pen: 5,
+    stops2: [{ bowled: "12", wkts: 1, length: "40" }] },
   { name: "Three stoppages, then abandoned", n: 50, g50: 245, s: 250, stops1: [], n2: "", s2: 160,
     stops2: [{ bowled: "12", wkts: 1, length: "40" }, { bowled: "22", wkts: 3, length: "38" }, { bowled: "30.2", wkts: 6, ended: true }] },
 ];
@@ -34,6 +38,7 @@ const syncRow = row => { row.querySelector('[data-k="length"]').disabled = row.q
 
 function load(ex) {
   $("n").value = ex.n; $("s").value = ex.s; $("n2").value = ex.n2; $("s2").value = ex.s2;
+  $("pen").value = ex.pen ?? ""; $("min").value = "";
   g50 = ex.g50;
   for (const team of [1, 2]) {
     $("stops" + team).innerHTML = "";
@@ -68,6 +73,12 @@ function compute() {
   const N = +$("n").value, S = +$("s").value;
   if (!(N >= 1 && N <= 50) || !Number.isInteger(N)) throw "Overs a side must be a whole number from 1 to 50.";
   if (!(S >= 0) || $("s").value === "") throw "Enter Team 1's score.";
+  // Penalty runs given to Team 1 while Team 2 bat lift the target and every par score; resources don't move.
+  const pen = $("pen").value === "" ? 0 : +$("pen").value;
+  if (!(pen >= 0) || !Number.isInteger(pen)) throw "Penalty runs must be a whole number.";
+  $("min").placeholder = DL.minOvers(N);
+  const min = $("min").value === "" ? DL.minOvers(N) : +$("min").value;
+  if (!(min >= 0 && min <= N)) throw `The minimum overs for a result must be between 0 and ${N}.`;
   const stops1 = readStops(1, N * 6);
   const i1 = DL.stoppages(N * 6, stops1);
   const R1 = DL.inningsResource(N * 6, i1.stoppages);
@@ -87,9 +98,11 @@ function compute() {
   const from = Math.ceil((end ? stops2[stops2.length - 2]?.bowled ?? 0 : stops2[stops2.length - 1]?.bowled ?? 0) / 6);
   const sheet = [];
   for (let k = Math.max(from, 1); k * 6 <= live.length; k++) {
-    sheet.push([k, ...Array.from({ length: 10 }, (_, w) => DL.target(S, R1, Rlive - DL.resource(live.length - k * 6, w), g50) - 1)]);
+    sheet.push([k, ...Array.from({ length: 10 }, (_, w) => DL.target(S, R1, Rlive - DL.resource(live.length - k * 6, w), g50) - 1 + pen)]);
   }
-  return { N, S, R1, R2, start2, length2: i2.length, target: DL.target(S, R1, R2, g50), end, sheet };
+  return { N, S, R1, R2, start2, length1: i1.length, length2: i2.length, target: DL.target(S, R1, R2, g50) + pen, end, sheet, pen, min,
+    full: DL.target(S, R1, Rlive, g50) + pen, // what Team 2 were chasing before any final abandonment
+    short: !DL.hasResult(i1.length, i2.length, min) };
 }
 
 let ready = false; // the on-load render is not a use
@@ -106,7 +119,13 @@ function render() {
   }
   const { S, R1, R2, target, end } = c;
   const s2 = $("s2").value === "" ? null : +$("s2").value;
-  if (end) {
+  if (c.short && !(s2 !== null && s2 >= c.full)) {
+    // Clause 16.1: both sides must have had the chance to bat the minimum, unless one was all out or Team 2 got there.
+    const who = c.length1 < c.min * 6 ? ["Team 1", c.length1] : ["Team 2", c.length2];
+    $("verdict").innerHTML = `<span class="eyebrow">Not enough cricket for a match</span><b class="big">No result</b>`
+      + `<p class="out">${who[0]} could bat only ${DL.overs(who[1])} of the ${c.min} overs a match needs</p>`
+      + `<p class="muted">Both sides must have the chance to bat ${c.min} overs, unless one was bowled out sooner. Had it counted, the ${end ? "par score" : "target"} would have been ${end ? target - 1 : target}.</p>`;
+  } else if (end) {
     const par = target - 1;
     const d = s2 === null ? null : s2 - par;
     const out = d === null ? "" : d > 0 ? `Team 2 win by ${d} run${d === 1 ? "" : "s"}` : d < 0 ? `Team 1 win by ${-d} run${d === -1 ? "" : "s"}` : "Match tied";
@@ -123,6 +142,8 @@ function render() {
     : R2 === R1
       ? `Both sides have the same resources, so Team 2 simply need one more than Team 1's ${S}.`
       : `Team 2 have more resources, so runs are added to Team 1's score: <code>${S} + ${p1(R2 - R1)}% × ${g50} = ${(S + (R2 - R1) * g50 / 100).toFixed(2)}</code>. Round down for the par score, and add one for the target.`;
+
+  if (c.pen) $("working").innerHTML += ` Then the target and every par score go up by the ${c.pen} penalty run${c.pen === 1 ? "" : "s"} given to Team 1 during the chase; the resources stay as they are.`;
 
   $("sheet-sec").hidden = !c.sheet.length;
   $("sheet-note").textContent = `If rain ends the chase for good after a completed over, this is the score Team 2 must be past to win, by wickets lost. Level with it is a tie.`

@@ -44,6 +44,16 @@ def se_target(S, R1, R2, G50=245):
     return math.floor(S + (R2 - R1) * G50 / 100) + 1
 
 
+def min_overs(N):
+    """Overs both sides must have had the chance to bat for a result (ICC playing conditions, clause 16.1)."""
+    return 20 if N > 20 else 5
+
+
+def has_result(length1, length2, minimum):
+    """length1, length2: what each innings ended up being allowed, in balls."""
+    return length1 >= minimum * 6 and length2 >= minimum * 6
+
+
 def par_arr(S, k, N, **_):
     return S * k / N
 

@@ -1,5 +1,5 @@
 """Worked examples 1-6 from the ICC D-L Standard Edition playing conditions (data/reference/doc2.txt)."""
-from rain_rules import par_dl_se, se_innings_resource, se_target
+from rain_rules import has_result, min_overs, par_dl_se, se_innings_resource, se_target
 
 
 def test_example1_team1_interrupted_uplift():
@@ -41,6 +41,12 @@ def test_example6():
 def test_par_after_k_overs_matches_general_calculator():
     # 50-over chase ended after 30 overs at 3 down, chasing 250.
     assert par_dl_se(S=250, k=30, N=50, wkts2=3) == se_target(250, 100.0, se_innings_resource(300, [(120, 3, 0)])) - 1
+
+
+def test_minimum_overs_for_a_result():
+    assert min_overs(50) == 20 and min_overs(40) == 20 and min_overs(20) == 5
+    assert has_result(300, 120, 20) and not has_result(300, 119, 20)  # a chase cut to 19.5 overs is no match
+    assert has_result(120, 30, 5) and not has_result(24, 120, 5)
 
 
 if __name__ == "__main__":

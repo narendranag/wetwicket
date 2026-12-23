@@ -20,12 +20,14 @@ import '../../styles/calc.css';
         <legend>The match</legend>
         <div class="row">
           <label class="field">Overs a side<input type="number" id="n" min="1" max="50" value="50" inputmode="numeric"></label>
+          <label class="field">Minimum overs for a result<input type="number" id="min" min="0" max="50" inputmode="numeric" aria-describedby="min-hint"></label>
           <div class="field"><span>Level</span>
             <div class="seg" id="g50" role="group" aria-label="Level of cricket">
               <button type="button" data-v="245">Full members</button><button type="button" data-v="200">Others</button>
             </div>
           </div>
         </div>
+        <p class="hint" id="min-hint">Leave the minimum blank for 20 overs in a one-day match and 5 in a T20.</p>
       </fieldset>
 
       <fieldset>
@@ -42,7 +44,9 @@ import '../../styles/calc.css';
         <div class="row">
           <label class="field">Overs at the start<input type="text" id="n2" inputmode="decimal" aria-describedby="n2-hint"></label>
           <label class="field">Score when play ended<input type="number" id="s2" min="0" max="999" inputmode="numeric" placeholder="optional"></label>
+          <label class="field">Penalty runs to Team 1<input type="number" id="pen" min="0" max="99" inputmode="numeric" placeholder="0" aria-describedby="pen-hint"></label>
         </div>
+        <p class="hint" id="pen-hint">Penalty runs given to Team 1 while Team 2 are batting. Any others are already in the two scores.</p>
         <p class="hint" id="n2-hint">Leave the overs blank to give Team 2 as many as Team 1's innings ended up with.</p>
         <div class="stops" id="stops2"></div>
         <button type="button" class="add" data-add="2">Add a stoppage</button>
@@ -67,7 +71,8 @@ import '../../styles/calc.css';
     <p><b>It is the Standard Edition.</b> Frank Duckworth and Tony Lewis's method as published in the ICC playing conditions, using the 2002 resource table. It remains the official fallback wherever the computer version isn't available, which covers most club and school cricket. Our code reproduces all six of the ICC's worked examples.</p>
     <p><b>It isn't what you see on television.</b> International matches have used software since 2004: first the D/L Professional Edition, and since 2014 the Duckworth–Lewis–Stern method. Neither is public. They agree with the Standard Edition for ordinary totals and part company when the first innings is very large.</p>
     <p><b>Level.</b> When Team 2 end up with more resources than Team 1, the target goes up by a share of the average 50-over score: 245 for matches involving Full Members or first-class teams, 200 for under-19, women's and Associate matches, as the 2002 conditions put it.</p>
-    <p><b>Not covered:</b> penalty runs, and the minimum overs a chase needs to count as a match (20 in a one-day international, 5 in a T20).</p>
+    <p><b>Penalty runs.</b> We follow clause 6 of the <a href="https://resources.ecb.co.uk/ecb/document/2023/03/31/e382094c-98ab-4809-a4c6-18596a3a9c23/14-Duckworth-Lewis-Stern-Regulations-2023.pdf">ECB's regulations</a>. Runs given to the batting side are part of its score. Runs given to Team 2 during Team 1's innings start Team 2's score. Runs given to Team 1 during the chase are the one case with its own box: nothing is recalculated, and the target and every par score go up by that many.</p>
+    <p><b>Enough cricket for a match.</b> The ICC's playing conditions (clause 16.1) allow a result only if both teams have had the opportunity of batting for at least 20 overs in a one-day international, or 5 in a T20 international, unless a side is all out sooner or the chasing side wins sooner. Competitions set their own minimum, and some have raised it for knockout games, so you can change it. The calculator can't know that a side was bowled out, so it says so when it calls no result.</p>
   </section>
 </div>
 

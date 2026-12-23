@@ -53,6 +53,11 @@ const tests = {
     assert.equal(DL.overs(length), '30.2');
     assert.ok(Number.isNaN(DL.balls('30.6')));
   },
+  minimum_overs_for_a_result() {
+    assert.deepEqual([DL.minOvers(50), DL.minOvers(40), DL.minOvers(20)], [20, 20, 5]);
+    assert.ok(DL.hasResult(300, 120, 20)); assert.ok(!DL.hasResult(300, 119, 20)); // a chase cut to 19.5 overs is no match
+    assert.ok(DL.hasResult(120, 30, 5)); assert.ok(!DL.hasResult(24, 120, 5));
+  },
   durban_2003() {
     // Sri Lanka 268; South Africa 229/6 when rain ended play after 45 overs. Par 229: a tie.
     assert.equal(DL.target(268, 100, res(300, [[30, 6, 0]])) - 1, 229);

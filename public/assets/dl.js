@@ -18,6 +18,13 @@ const DL = (() => {
     return Math.floor(S + (R2 - R1) * G50 / 100) + 1;
   };
 
+  // The overs both sides must have had the chance to bat for a result: 20 in a one-day match, 5 in a T20
+  // (ICC playing conditions, clause 16.1). Competitions can set their own.
+  const minOvers = N => (N > 20 ? 20 : 5);
+  // length1, length2: what each innings ended up being allowed, in balls. A side all out sooner, or
+  // Team 2 winning sooner, still makes a match; the caller knows those.
+  const hasResult = (length1, length2, min) => length1 >= min * 6 && length2 >= min * 6;
+
   // "47.1" -> 283 balls. Returns NaN for anything that isn't overs.balls.
   const balls = text => {
     const m = /^(\d{1,2})(?:\.([0-5]))?$/.exec(String(text).trim());
@@ -38,5 +45,5 @@ const DL = (() => {
     return { stoppages: out, length };
   };
 
-  return { load, use, resource, inningsResource, target, balls, overs, stoppages };
+  return { load, use, resource, inningsResource, target, minOvers, hasResult, balls, overs, stoppages };
 })();
