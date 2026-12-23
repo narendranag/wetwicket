@@ -1,0 +1,132 @@
+---
+export const prerender = false;
+import Base from '../../layouts/Base.astro';
+import ArchiveNav from '../../components/data/ArchiveNav.astro';
+import MatchRow from '../../components/data/MatchRow.astro';
+import DataCredit from '../../components/DataCredit.astro';
+import { all, one, cacheFor } from '../../lib/db';
+import { FORMAT_ORDER, genderLabel, teamSlug } from '../../lib/cricket';
+import '../../styles/data.css';
+
+const { id } = Astro.params;
+const t = await one('SELECT * FROM teams WHERE id = ?', id);
+if (!t) return new Response(null, { status: 404, statusText: 'Team not found' });
+cacheFor(Astro.response);
+const other = t.gender === 'female' ? 'male' : 'female';
+const [matches, recent, sibling] = await Promise.all([
+  all(`SELECT m.id, m.date, m.fmt, m.team1, m.team2, m.winner, m.result, m.venue_id, v.name AS ground
+       FROM matches m LEFT JOIN venues v ON v.id = m.venue_id
+       WHERE (m.team1 = ?1 OR m.team2 = ?1) AND m.gender = ?2 AND m.id NOT LIKE 'cd-%'`, t.name, t.gender),
+  all('SELECT * FROM matches WHERE (team1 = ?1 OR team2 = ?1) AND gender = ?2 ORDER BY date DESC LIMIT 12', t.name, t.gender),
+  one('SELECT id FROM teams WHERE name = ? AND gender = ?', t.name, other),
+]);
+
+// One tally per format, year, opponent and ground. NR is no result and abandoned games together.
+type Tally = { n: number; w: number; l: number; t: number; d: number; nr: number; last?: string };
+const tally = (): Tally => ({ n: 0, w: 0, l: 0, t: 0, d: 0, nr: 0 });
+const add = (x: Tally, m: Record<string, any>) => {
+  x.n++;
+  if (m.winner) x[m.winner === t.name ? 'w' : 'l']++;
+  else if (m.result === 'tie') x.t++;
+  else if (m.result === 'draw') x.d++;
+  else x.nr++;
+  if (!x.last || m.date > x.last) x.last = m.date;
+};
+const group = (key: (m: Record<string, any>) => string | null) => {
+  const g = new Map<string, Tally>();
+  for (const m of matches) { const k = key(m); if (k) add(g.get(k) ?? g.set(k, tally()).get(k)!, m); }
+  return g;
+};
+const byFmt = group((m) => m.fmt);
+const formats = FORMAT_ORDER.filter((f) => byFmt.has(f));
+const byYear = group((m) => `${m.date.slice(0, 4)}|${m.fmt}`);
+const years = [...new Set(matches.map((m) => m.date.slice(0, 4)))].sort().reverse();
+const opponents = [...group((m) => (m.team1 === t.name ? m.team2 : m.team1))].sort((a, b) => b[1].n - a[1].n);
+const groundName = Object.fromEntries(matches.map((m) => [m.venue_id, m.ground]));
+const grounds = [...group((m) => m.venue_id)].sort((a, b) => b[1].n - a[1].n).slice(0, 15);
+const longForm = formats.some((f) => f === 'Test' || f === 'First-class');
+const pc = (x: Tally) => (x.w + x.l ? `${Math.round((100 * x.w) / (x.w + x.l))}%` : '–');
+const cell = (x?: Tally) => (x ? `${x.w}–${x.l}${x.d ? `–${x.d}` : ''}` : '');
+const kind = `${genderLabel(t.gender)} ${t.team_type === 'international' ? 'international' : 'club'} side`;
+---
+<Base title={`${t.name}${t.gender === 'female' ? ' Women' : ''}`} description={`${t.name} (${kind.toLowerCase()}): ${matches.length} matches in the Wet Wicket archive. Results by format and year, head-to-head against every opponent, and the grounds they play on.`}>
+  <div class="d-page">
+    <ArchiveNav />
+    <header class="d-head">
+      <div class="crumbs"><a href="/teams/">Teams</a><span aria-hidden="true">/</span><span>{kind}</span></div>
+      <h1>{t.name}</h1>
+      <p class="sub">
+        {matches.length.toLocaleString('en')} matches in the archive{t.first && ` · ${t.first.slice(0, 4)}–${t.last.slice(0, 4)}`}
+        {sibling && <> · <a href={`/teams/${sibling.id}/`}>{genderLabel(other)} side</a></>}
+      </p>
+    </header>
+
+    <section class="panel">
+      <h2>Record by format</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Format</th><th class="r">Played</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Tied</th>{longForm && <th class="r">Drawn</th>}<th class="r">No result</th><th class="r">Won, of decided</th></tr></thead>
+          <tbody>
+            {formats.map((f) => { const x = byFmt.get(f)!; return (
+              <tr><td>{f}</td><td class="r">{x.n}</td><td class="r"><b>{x.w}</b></td><td class="r">{x.l}</td><td class="r">{x.t}</td>{longForm && <td class="r">{x.d}</td>}<td class="r">{x.nr}</td><td class="r">{pc(x)}</td></tr>
+            ); })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {years.length > 1 && (
+      <section class="panel">
+        <h2>Year by year</h2>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Year</th>{formats.map((f) => <th class="r">{f}</th>)}</tr></thead>
+            <tbody>
+              {years.map((y) => <tr><td>{y}</td>{formats.map((f) => <td class="r">{cell(byYear.get(`${y}|${f}`))}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Won–lost{longForm ? ', then drawn where there were draws' : ''}, by the year a match started. Ties and no results are left out.</p>
+      </section>
+    )}
+
+    <section class="panel">
+      <h2>Head to head</h2>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Opponent</th><th class="r">Played</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Tied</th>{longForm && <th class="r">Drawn</th>}<th class="r">No result</th><th class="r">Last met</th></tr></thead>
+          <tbody>
+            {opponents.map(([name, x]) => (
+              <tr><td><a href={`/teams/${teamSlug(name, t.gender)}/`}>{name}</a></td><td class="r">{x.n}</td><td class="r"><b>{x.w}</b></td><td class="r">{x.l}</td><td class="r">{x.t}</td>{longForm && <td class="r">{x.d}</td>}<td class="r">{x.nr}</td><td class="r">{x.last!.slice(0, 4)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="note">All formats together. A franchise that changed its name appears under each name it played as.</p>
+    </section>
+
+    {grounds.length > 0 && (
+      <section class="panel">
+        <h2>Grounds</h2>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Ground</th><th class="r">Played</th><th class="r">Won</th><th class="r">Lost</th><th class="r">Won, of decided</th></tr></thead>
+            <tbody>
+              {grounds.map(([vid, x]) => (
+                <tr><td><a href={`/grounds/${vid}/`}>{groundName[vid] ?? vid}</a></td><td class="r">{x.n}</td><td class="r"><b>{x.w}</b></td><td class="r">{x.l}</td><td class="r">{pc(x)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="note">The {grounds.length} grounds where {t.name} have played most, home and away.</p>
+      </section>
+    )}
+
+    <section class="panel">
+      <h2>Latest matches</h2>
+      <ul class="list">{recent.map((m) => <MatchRow m={m} />)}</ul>
+    </section>
+    <p class="note">Records cover only the matches in Cricsheet's ball-by-ball archive, so they can differ from official records, especially before the mid-2000s.</p>
+  </div>
+  <DataCredit />
+</Base>

@@ -1,5 +1,5 @@
 // Sitemaps for the Archive, built from D1 on request: /archive-matches.xml, /archive-players.xml
-// and /archive-places.xml (competitions, seasons and grounds). Listed in sitemap-index.xml by
+// and /archive-places.xml (competitions, seasons, grounds and teams). Listed in sitemap-index.xml by
 // astro.config.mjs. Editorial pages are covered by @astrojs/sitemap.
 import type { APIRoute } from 'astro';
 import { all, cacheFor } from '../lib/db';
@@ -13,16 +13,18 @@ const KINDS: Record<string, () => Promise<{ path: string; lastmod?: string }[]>>
   players: async () =>
     (await all('SELECT DISTINCT player_id FROM match_players')).map((p) => ({ path: `/players/${p.player_id}/` })),
   places: async () => {
-    const [comps, seasons, venues] = await Promise.all([
+    const [comps, seasons, venues, teams] = await Promise.all([
       all('SELECT id FROM competitions'),
       all('SELECT DISTINCT competition_id, season FROM matches WHERE competition_id IS NOT NULL AND season IS NOT NULL'),
       all('SELECT id FROM venues'),
+      all('SELECT id FROM teams'),
     ]);
     return [
-      ...['/matches/', '/players/', '/competitions/', '/grounds/'].map((path) => ({ path })),
+      ...['/matches/', '/players/', '/teams/', '/competitions/', '/grounds/'].map((path) => ({ path })),
       ...comps.map((c) => ({ path: `/competitions/${c.id}/` })),
       ...seasons.map((s) => ({ path: `/competitions/${s.competition_id}/${seasonSlug(s.season)}/` })),
       ...venues.map((v) => ({ path: `/grounds/${v.id}/` })),
+      ...teams.map((t) => ({ path: `/teams/${t.id}/` })),
     ];
   },
 };

@@ -2,7 +2,7 @@
 
     python pipeline/export_d1.py --full      # data/d1/full.sql: schema + every row
     python pipeline/export_d1.py --changed   # data/d1/delta.sql: matches in data/changed_matches.txt,
-                                             # plus venues, competitions and meta; --with-register adds people
+                                             # plus venues, competitions, teams and meta; --with-register adds people
 
 Apply with: wrangler d1 execute wetwicket --remote --file data/d1/<file>.sql  (or --local)
 """
@@ -16,7 +16,7 @@ OUT = os.path.join(ROOT, "data", "d1")
 CHANGED = os.path.join(ROOT, "data", "changed_matches.txt")
 MATCH_TABLES = {"matches": "id", "innings": "match_id", "batting": "match_id", "bowling": "match_id",
                 "match_players": "match_id"}
-SMALL_TABLES = ["venues", "competitions", "meta"]
+SMALL_TABLES = ["venues", "competitions", "teams", "meta"]
 REGISTER_TABLES = ["people", "people_names"]
 MAX_STMT = 90_000  # D1 caps a single statement at 100 KB
 

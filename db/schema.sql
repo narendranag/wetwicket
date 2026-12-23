@@ -41,6 +41,8 @@ CREATE INDEX IF NOT EXISTS matches_date ON matches (date DESC);
 CREATE INDEX IF NOT EXISTS matches_comp ON matches (competition_id, season);
 CREATE INDEX IF NOT EXISTS matches_venue ON matches (venue_id, date DESC);
 CREATE INDEX IF NOT EXISTS matches_fmt ON matches (fmt, gender, date DESC);
+CREATE INDEX IF NOT EXISTS matches_team1 ON matches (team1, gender);
+CREATE INDEX IF NOT EXISTS matches_team2 ON matches (team2, gender);
 
 CREATE TABLE IF NOT EXISTS innings (
   match_id TEXT NOT NULL,
@@ -101,6 +103,12 @@ CREATE INDEX IF NOT EXISTS people_name ON people (name);
 
 CREATE TABLE IF NOT EXISTS venues (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT, country TEXT
+);
+
+-- One row per team name and gender, rebuilt by ingest.py. A women's side's id ends -women (teamSlug in cricket.ts).
+CREATE TABLE IF NOT EXISTS teams (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, gender TEXT NOT NULL, team_type TEXT,
+  matches INTEGER, first TEXT, last TEXT
 );
 
 CREATE TABLE IF NOT EXISTS competitions (
